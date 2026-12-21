@@ -1,6 +1,6 @@
 // The live dashboard: orders, the five checks and the agent, read straight from the chain.
 import { CODES } from '@ctp/core';
-import { USDC_ICON, esc, short, usdc } from './util.js';
+import { esc, short, usdc } from './util.js';
 
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
 
@@ -21,13 +21,14 @@ function sum(list) {
 function kpis(orders) {
   const open = orders.filter((o) => !o.paid && !o.refunded);
   const paid = orders.filter((o) => o.paid);
-  const held = orders.filter((o) => o.status === 'Held');
+  // Ready-to-pay orders only wait for the agent's next pass; every other open order waits on a person.
+  const waiting = open.filter((o) => o.status !== 'Ready to pay');
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
   return `
   <div class="kpis">
-    <div class="kpi hero"><span class="k">In escrow</span><b>${usdc(sum(open))} <small>${USDC_ICON}USDC</small></b><span class="k2">${open.length} open ${open.length === 1 ? 'order' : 'orders'}</span></div>
-    <div class="kpi"><span class="k">Paid to suppliers</span><b>${usdc(sum(paid))}</b><span class="k2">${paid.length} ${paid.length === 1 ? 'order' : 'orders'}</span></div>
-    <div class="kpi"><span class="k">Held</span><b>${held.length}</b><span class="k2 hold">${held.length ? 'waiting on a check' : 'nothing held'}</span></div>
-    <div class="kpi"><span class="k">Orders</span><b>${orders.length}</b><span class="k2">on this escrow</span></div>
+    <div class="kpi sage"><span class="k">Held in escrow</span><b>${usdc(sum(open))} <small>USDC</small></b><span class="k2">${n(open.length, 'open order', 'open orders')}</span></div>
+    <div class="kpi butter"><span class="k">Waiting on someone</span><b>${waiting.length}</b><span class="k2">${waiting.length ? 'see below who acts next' : 'nobody is blocking'}</span></div>
+    <div class="kpi sky"><span class="k">Paid to suppliers</span><b>${usdc(sum(paid))} <small>USDC</small></b><span class="k2">${n(paid.length, 'paid order', 'paid orders')}</span></div>
   </div>`;
 }
 
