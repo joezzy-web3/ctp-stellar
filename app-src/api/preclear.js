@@ -15,7 +15,7 @@ import { TESTNET, createEscrow, preclear } from '@ctp/core';
 
 const NETWORK = 'stellar:testnet';
 const PRICE = '$0.01';
-const FACILITATOR = process.env.X402_FACILITATOR_URL || 'https://www.x402.org/facilitator';
+const FACILITATOR = process.env.X402_FACILITATOR_URL || 'https://x402.org/facilitator';
 const PAY_TO = process.env.CTP_EARN_ADDRESS || TESTNET.earnAddress;
 
 const app = new Hono();
