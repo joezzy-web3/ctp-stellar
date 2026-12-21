@@ -8,6 +8,7 @@ const res = await runTour((s) => {
   if (!s.ok) bad += 1;
   const mark = s.kind === 'attack' ? (s.ok ? 'REFUSED' : 'ALLOWED!') : s.kind === 'x402' ? (s.ok ? 'PAID' : 'FAIL') : s.kind === 'note' ? 'note' : s.ok ? 'ok' : 'FAIL';
   console.log(`${String(Math.round((Date.now() - t0) / 1000)).padStart(4)}s  ${mark.padEnd(8)} ${s.title}${s.code ? ` (#${s.code})` : ''}`);
+  if (s.kind === 'note' || s.kind === 'x402' || !s.ok) console.log(`        ${s.text}`);
   if (s.tx) console.log(`        ${TESTNET.explorer}/tx/${s.tx}`);
 });
 console.log(`\nescrow ${res.escrow}, order #${res.order}, paid: ${res.paid}, ${res.links.length} transactions`);
