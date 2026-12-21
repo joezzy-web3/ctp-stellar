@@ -13,8 +13,10 @@
 *{box-sizing:border-box}
 body{margin:0;background:#E9ECF4;color:var(--ink);font:400 15px/1.5 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 /* Orbit: the landing page's cobalt flows into the top, with a glimpse of the sphere; the work area stays light. */
-body::before{content:'';position:absolute;inset:0 0 auto 0;height:250px;background:linear-gradient(180deg,#16289A 0%,#1B33B0 62%,rgba(22,40,154,0) 100%);z-index:-2;pointer-events:none}
-body::after{content:'';position:absolute;top:-140px;right:-170px;width:640px;height:640px;background:url(/assets/hero_cobalt.png) center/cover;border-radius:50%;opacity:.26;mix-blend-mode:screen;z-index:-1;pointer-events:none;-webkit-mask:radial-gradient(circle,#000 45%,transparent 70%);mask:radial-gradient(circle,#000 45%,transparent 70%)}
+body::before{content:'';position:absolute;inset:0 0 auto 0;height:270px;background:linear-gradient(180deg,#16289A 0%,#1B33B0 62%,rgba(22,40,154,0) 100%);z-index:-2;pointer-events:none}
+body::after{content:'';position:absolute;top:-300px;right:-260px;width:1000px;height:1000px;background:url(/assets/hero_cobalt.png) center/cover;border-radius:50%;opacity:.42;mix-blend-mode:screen;z-index:-1;pointer-events:none;-webkit-mask:radial-gradient(circle,#000 40%,transparent 68%);mask:radial-gradient(circle,#000 40%,transparent 68%);animation:orbit 40s ease-in-out infinite alternate}
+@keyframes orbit{from{transform:translate(0,0) rotate(0deg)}to{transform:translate(-40px,18px) rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){body::after{animation:none}}
 html,body{overflow-x:clip}
 body{position:relative}
 a{color:inherit}
@@ -291,7 +293,7 @@ input:hover{border-color:#BFC5CF}
 @media (max-width:1060px){.kpi b{font-size:36px}}
 @media (max-width:900px){
   .bar{flex-wrap:wrap;padding:12px 14px}.tabs{order:3;flex-basis:100%;justify-content:flex-start}
-  body::after{width:420px;height:420px;right:-180px}
+  body::after{width:620px;height:620px;top:-220px;right:-260px}
   .body{flex-direction:column}.rc{position:static;flex:none;width:100%;min-height:0}.rc nav{flex-direction:row;flex-wrap:wrap}.rc nav .soon{display:none}.rc nav a{padding:0 12px}.rc-esc{margin-top:4px}
   .guide ol{grid-template-columns:1fr}
   .sum{grid-template-columns:1fr}
