@@ -38,6 +38,12 @@ const ERROR_WORDS = {
   BadAmount: 'the amount must be above zero',
   AgentNotListed: 'the agent that submitted this invoice is no longer listed',
   BadTitle: 'an order needs a title of 1 to 64 bytes',
+  RefundLocked: 'the supplier accepted, so the money stays locked until the date passes or the referee rules',
+  RevealDoesNotMatchCommit: 'the unsealed number does not match the sealed fingerprint',
+  NotSupplier: 'only the order’s supplier can do this',
+  AlreadyRevealed: 'this count is already unsealed',
+  WaitingForSecondRole: 'nobody unseals until both gate counters have sealed',
+  BadRep: 'the rep must be on the supplier’s side',
 };
 
 export function explainPreview(p) {
@@ -68,7 +74,16 @@ export const CHECKS = [
 export function checksFor(order, preview) {
   if (order.paid) return CHECKS.map((c) => ({ ...c, ok: true }));
   const failing = new Set(preview?.codes ?? []);
-  return CHECKS.map((c) => ({ ...c, ok: !c.codes.some((x) => failing.has(x)) }));
+  // Approval and amount are about an invoice: with none yet, they have not passed, whatever
+  // the contract lists first (it names the missing invoice, code 1).
+  const inv = order.invoice;
+  const approved = Boolean(inv && order.supplier_approval && order.supplier_approval.invoice_hash === inv.invoice_hash && order.supplier_approval.amount === inv.amount);
+  return CHECKS.map((c) => {
+    let ok = !c.codes.some((x) => failing.has(x));
+    if (c.key === 'approval') ok = ok && approved;
+    if (c.key === 'amount') ok = ok && Boolean(inv);
+    return { ...c, ok };
+  });
 }
 
 /** One word for where an order stands. */

@@ -8,6 +8,9 @@ export const TESTNET = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
   passphrase: 'Test SDF Network ; September 2015',
   escrow: 'CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX',
+  // The escrow's code, already uploaded: judge mode deploys its own copy from this hash.
+  wasmHash: 'fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70',
+  friendbot: 'https://friendbot.stellar.org',
   usdc: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
   // Any funded account can be the source of a read-only simulation; this is the listed agent.
   readAccount: 'GBNUU46I3YBU2APXW7NRUINKG7VED2XOJDD7GUH7XCVY3X6TQADFLOYH',

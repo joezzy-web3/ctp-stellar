@@ -12,7 +12,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "tour": "node scripts/tour.js"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

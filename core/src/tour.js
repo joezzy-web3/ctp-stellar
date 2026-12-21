@@ -1,0 +1,173 @@
+// Judge mode: one whole order on Stellar testnet, end to end, with nothing to set up.
+//
+// Every run makes a fresh cast (buyer, supplier, receiver, rep, agent, referee), issues its own
+// test dollar (TUSD) so nobody's USDC is touched, deploys its own escrow from the same code the
+// live escrow runs (by wasm hash), and plays one order through: create, accept, blind counts,
+// the agent's invoice, the supplier's approval, payment. Along the way it tries five ways to cheat;
+// the contract refuses each one and names the check. The keys live only in this run's memory.
+import { Buffer } from 'buffer';
+import { Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { contractError } from './codes.js';
+import { TESTNET, arg, createEscrow } from './escrow.js';
+import { sealHash } from './seal.js';
+
+const QTY = 10;
+const PRICE = 10_000_000n; // 1.00 TUSD, 7 decimals
+const AMOUNT = PRICE * BigInt(QTY);
+const TITLE = 'Rice, 50 kg bag x10';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hex = (bytes) => Buffer.from(bytes).toString('hex');
+const randomHex = () => hex(Keypair.random().rawPublicKey()); // 32 random bytes
+
+/** Runs the tour. `step` is called with each result: { title, text, ok, tx?, code?, kind }. */
+export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch } = {}) {
+  const server = new rpc.Server(net.rpcUrl);
+  const pass = net.passphrase;
+  const cast = Object.fromEntries(['buyer', 'supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer'].map((k) => [k, Keypair.random()]));
+  const pk = (k) => cast[k].publicKey();
+  const byAddress = new Map(Object.values(cast).map((kp) => [kp.publicKey(), kp]));
+  const links = [];
+  const say = (s) => {
+    if (s.tx) links.push(s.tx);
+    step(s);
+  };
+
+  // Sends one transaction signed by the given keys; classic or contract (prepared first).
+  async function send(ops, sourceKey, signers, { contract = false } = {}) {
+    const account = await server.getAccount(pk(sourceKey));
+    let tx = new TransactionBuilder(account, { fee: String(Number(BASE_FEE) * ops.length), networkPassphrase: pass });
+    ops.forEach((o) => tx.addOperation(o));
+    tx = tx.setTimeout(120).build();
+    if (contract) tx = await server.prepareTransaction(tx);
+    signers.forEach((k) => tx.sign(cast[k]));
+    const sent = await server.sendTransaction(tx);
+    if (sent.status === 'ERROR') throw new Error(`send failed: ${JSON.stringify(sent.errorResult ?? sent)}`);
+    for (let i = 0; i < 60; i++) {
+      const got = await server.getTransaction(sent.hash);
+      if (got.status === 'SUCCESS') return { hash: sent.hash, value: got.returnValue ? scValToNative(got.returnValue) : null };
+      if (got.status === 'FAILED') throw new Error(`transaction ${sent.hash} failed`);
+      await sleep(1000);
+    }
+    throw new Error(`transaction ${sent.hash} not confirmed in time`);
+  }
+
+  // 1. A fresh cast, funded from one Friendbot account.
+  const fb = await fetchFn(`${net.friendbot}?addr=${pk('buyer')}`);
+  if (!fb.ok) throw new Error('Friendbot did not fund the account; try again in a minute');
+  const others = ['supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer'];
+  let r = await send(others.map((k) => Operation.createAccount({ destination: pk(k), startingBalance: '50' })), 'buyer', ['buyer']);
+  say({ kind: 'setup', ok: true, title: 'A fresh cast', text: 'Buyer, supplier, receiver, rep, agent and referee: new testnet accounts, made for this run.', tx: r.hash });
+
+  const tusd = new Asset('TUSD', pk('issuer'));
+  r = await send(
+    [
+      Operation.changeTrust({ asset: tusd, source: pk('buyer') }),
+      Operation.changeTrust({ asset: tusd, source: pk('supplier') }),
+      Operation.payment({ destination: pk('buyer'), asset: tusd, amount: '100', source: pk('issuer') }),
+    ],
+    'buyer',
+    ['buyer', 'supplier', 'issuer'],
+  );
+  say({ kind: 'setup', ok: true, title: 'Its own test dollar', text: 'The buyer gets 100 TUSD, so no one’s USDC is touched.', tx: r.hash });
+
+  r = await send([Operation.createStellarAssetContract({ asset: tusd })], 'buyer', ['buyer'], { contract: true });
+  const token = tusd.contractId(pass);
+
+  // 2. Its own escrow, from the same code the live escrow runs.
+  r = await send(
+    [
+      Operation.createCustomContract({
+        address: Address.fromString(pk('buyer')),
+        wasmHash: Buffer.from(net.wasmHash, 'hex'),
+        salt: Buffer.from(randomHex(), 'hex'),
+        constructorArgs: [arg.address(pk('buyer')), arg.address(token), nativeToScVal(60n, { type: 'u64' })],
+      }),
+    ],
+    'buyer',
+    ['buyer'],
+    { contract: true },
+  );
+  const escrowId = r.value;
+  say({ kind: 'setup', ok: true, title: 'Its own escrow', text: `Deployed from wasm ${net.wasmHash.slice(0, 8)}…, the code the live escrow runs.`, tx: r.hash, contract: escrowId });
+
+  const sign = async (txXdr, { address }) => {
+    const tx = TransactionBuilder.fromXDR(txXdr, pass);
+    tx.sign(byAddress.get(address));
+    return tx.toXDR();
+  };
+  const esc = createEscrow({ ...net, escrow: escrowId, source: pk('buyer'), sign, server });
+  const signer = (account, role) =>
+    xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: arg.address(account) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('role'), val: nativeToScVal(role, { type: 'u32' }) }),
+    ]);
+  r = await esc.write(
+    'setup',
+    [xdr.ScVal.scvVec([signer(pk('receiver'), 1)]), xdr.ScVal.scvVec([arg.address(pk('agent'))]), xdr.ScVal.scvVec([arg.address(pk('supplier'))])],
+    pk('buyer'),
+  );
+  const holdStarted = Date.now();
+  say({ kind: 'setup', ok: true, title: 'Cast listed', text: 'The buyer lists its receiver, its agent and the supplier. The supplier’s payout hold starts now (60 s).', tx: r.hash });
+
+  // Tries a call that should be refused; reports the check the contract names.
+  async function attack(title, method, args, from, expect) {
+    const sim = await esc.simulate(method, args, pk(from));
+    const ce = sim.ok ? null : contractError(sim.error);
+    const ok = Boolean(ce && (!expect || ce.name === expect));
+    say({ kind: 'attack', ok, title, text: ce ? `Refused: ${ce.words}.` : 'The contract allowed it: this attack should have failed.', code: ce?.code });
+  }
+
+  // 3. The order.
+  const invoiceBy = Math.floor(Date.now() / 1000) + 86_400;
+  r = await esc.write('create_order', [arg.newOrder({ title: TITLE, supplier: pk('supplier'), expected_qty: QTY, amount: AMOUNT.toString(), receiver: pk('receiver'), approver: null, invoice_by: invoiceBy, agent: pk('agent'), referee: pk('referee') })], pk('buyer'));
+  const id = Number(r.value);
+  say({ kind: 'step', ok: true, title: `Order #${id}: ${TITLE}`, text: '10.00 TUSD moves from the buyer into the escrow.', tx: r.hash });
+
+  r = await esc.write('accept_order', [arg.address(pk('supplier')), arg.u64(id), arg.u64(invoiceBy), arg.address(pk('rep'))], pk('supplier'));
+  say({ kind: 'step', ok: true, title: 'The supplier accepts', text: 'It agrees the date and names its rep, who counts for it at the gate.', tx: r.hash });
+
+  await attack('The buyer takes the money back after the supplier accepted', 'refund', [arg.u64(id)], 'buyer', 'RefundLocked');
+
+  // 4. Blind counts: seal, then unseal.
+  const seals = {};
+  for (const who of ['receiver', 'rep']) {
+    const salt = randomHex();
+    seals[who] = salt;
+    r = await esc.write('commit_count', [arg.address(pk(who)), arg.u64(id), arg.bytes32(sealHash(id, 0, pk(who), QTY, salt))], pk(who));
+    say({ kind: 'step', ok: true, title: `The ${who} seals a count`, text: 'Only a fingerprint goes on-chain; nobody can read the number.', tx: r.hash });
+  }
+  await attack('The receiver unseals a different number than it sealed', 'reveal_count', [arg.address(pk('receiver')), arg.u64(id), arg.u64(QTY - 1), arg.bytes32(seals.receiver)], 'receiver', 'RevealDoesNotMatchCommit');
+  for (const who of ['receiver', 'rep']) {
+    r = await esc.write('reveal_count', [arg.address(pk(who)), arg.u64(id), arg.u64(QTY), arg.bytes32(seals[who])], pk(who));
+    say({ kind: 'step', ok: true, title: `The ${who} unseals: ${QTY}`, text: 'It matches its seal.', tx: r.hash });
+  }
+
+  // 5. The agent's invoice.
+  const invoiceText = `INVOICE TOUR-${id}\nPO #${id}\n${TITLE}\nTotal 10.00 TUSD\n`;
+  const invoiceHash = hex(hash(Buffer.from(invoiceText)));
+  r = await esc.write('submit_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(invoiceHash), arg.i128(AMOUNT)], pk('agent'));
+  const held = await esc.preview(id);
+  say({ kind: 'step', ok: true, title: 'The agent submits the invoice', text: `Only its fingerprint and amount go on-chain. Payment: held, code ${held.codes.join(', ')} (no supplier approval yet).`, tx: r.hash });
+
+  await attack('The agent submits a second invoice for the same order', 'submit_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(randomHex()), arg.i128(AMOUNT)], 'agent', 'InvoiceExists');
+  await attack('The agent approves its own invoice', 'approve_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(invoiceHash), arg.i128(AMOUNT)], 'agent', 'NotSupplier');
+  await attack('A stranger asks the escrow to pay', 'execute_payment', [arg.address(pk('referee')), arg.u64(id), arg.bytes32(randomHex())], 'referee', 'NotAgent');
+
+  // 6. Approval and payment.
+  r = await esc.write('approve_invoice', [arg.address(pk('supplier')), arg.u64(id), arg.bytes32(invoiceHash), arg.i128(AMOUNT)], pk('supplier'));
+  say({ kind: 'step', ok: true, title: 'The supplier approves', text: 'From its own account: this invoice, this amount.', tx: r.hash });
+
+  const wait = 62_000 - (Date.now() - holdStarted);
+  if (wait > 0) {
+    say({ kind: 'wait', ok: true, title: 'Waiting out the payout hold', text: `${Math.ceil(wait / 1000)} s left of the supplier’s 60 s hold.` });
+    await sleep(wait);
+  }
+  const receipt = hex(hash(Buffer.from(JSON.stringify({ order: id, invoice: invoiceHash, by: pk('agent') }))));
+  r = await esc.write('execute_payment', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(receipt)], pk('agent'));
+  const verdict = Number(r.value?.verdict ?? r.value);
+  const after = await esc.preview(id);
+  const paid = after.paid === true || verdict === 1;
+  say({ kind: 'step', ok: paid, title: paid ? 'Cleared: 10.00 TUSD paid to the supplier' : 'Held', text: paid ? 'All five checks pass, so the agent’s request goes through.' : `Codes: ${after.codes.join(', ')}`, tx: r.hash });
+
+  return { escrow: escrowId, order: id, paid, links, token };
+}

@@ -1,9 +1,10 @@
 // The /app console. Reads the escrow straight from Stellar testnet in the browser; signs with
 // Varial (formerly Freighter). No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
-import { TESTNET, arg, checksFor, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
+import { TESTNET, arg, checksFor, runTour, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
+import { judgePage } from './judge.js';
 import { CAST, peoplePage, readPeople } from './people.js';
 import { countsPage, roleOn, sealKey } from './signer.js';
 import { acceptPage, invoicesPage } from './supplier.js';
@@ -45,6 +46,8 @@ const state = {
   inputs: {},
   busy: null,
   invCheck: {},
+  picking: false,
+  tour: { running: false, started: null, steps: [], result: null, error: null },
 };
 
 // ---------- routing: #/role/page ----------
@@ -55,6 +58,7 @@ function route() {
 
 const root = document.getElementById('root');
 function paint() {
+  if (state.picking) return;
   const r = route();
   let content;
   if (r.role === 'buyer' && r.page === 'new') content = buyerNew(state);
@@ -63,6 +67,7 @@ function paint() {
   else if (r.role === 'supplier' && r.page === 'accept') content = acceptPage(state);
   else if (r.role === 'supplier' && r.page === 'invoices') content = invoicesPage(state);
   else if (r.role === 'signer' && r.page === 'counts') content = countsPage(state);
+  else if (r.role === 'judge') content = judgePage(state);
   else if (r.role === 'agent') content = dashboard(state, { title: 'Agent', only: 'agent' });
   else content = dashboard(state);
   // Keep the caret where it was if a field had focus (repaints happen on clicks and chain reads).
@@ -251,6 +256,33 @@ async function sha256Hex(buf) {
   return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+/** Judge mode: runs the tour and repaints as each step lands. */
+async function startTour() {
+  const t = state.tour;
+  Object.assign(t, { running: true, started: Date.now(), steps: [], result: null, error: null, elapsed: 0 });
+  const tick = setInterval(() => {
+    t.elapsed = Math.round((Date.now() - t.started) / 1000);
+    if (route().role === 'judge') {
+      const el = root.querySelector('.form-h .hint');
+      if (el) el.textContent = `${t.elapsed} s`;
+    }
+  }, 1000);
+  paint();
+  try {
+    t.result = await runTour((s) => {
+      t.steps.push(s);
+      if (route().role === 'judge') paint();
+    });
+  } catch (e) {
+    t.error = `The tour stopped: ${String(e?.message ?? e).slice(0, 160)}. Press run to start again.`;
+  } finally {
+    clearInterval(tick);
+    t.running = false;
+    t.elapsed = Math.round((Date.now() - t.started) / 1000);
+    paint();
+  }
+}
+
 function download(name, text) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -260,6 +292,13 @@ function download(name, text) {
 }
 
 // ---------- events ----------
+// A file picker can stay open a while; a repaint would swap its input out from under it,
+// and the chosen file would land on a detached element. Hold repaints until it closes.
+root.addEventListener('click', (ev) => {
+  if (ev.target.matches?.('input[type="file"]')) state.picking = true;
+}, true);
+window.addEventListener('focus', () => setTimeout(() => (state.picking = false), 1500));
+
 root.addEventListener('click', async (ev) => {
   const row = ev.target.closest('[data-order]');
   const act = ev.target.closest('[data-act]')?.dataset.act;
@@ -388,6 +427,8 @@ root.addEventListener('click', async (ev) => {
       if (seal) download(`seal-order-${o.id}-${state.wallet.address.slice(0, 6)}.json`, JSON.stringify(seal, null, 2));
       return;
     }
+    case 'tour':
+      return startTour();
     case 'new-again':
       state.created = null;
       return paint();
@@ -423,6 +464,7 @@ root.addEventListener('input', (ev) => {
 
 root.addEventListener('change', async (ev) => {
   const t = ev.target;
+  state.picking = false;
   const file = t.files?.[0];
   if (!file) return;
   if (t.dataset.invFile) {
@@ -485,5 +527,5 @@ function followWallet() {
 }
 wallet.hasWallet().then((ok) => ok && followWallet());
 setInterval(() => {
-  if (document.visibilityState === 'visible' && !state.signing && !state.busy) load();
+  if (document.visibilityState === 'visible' && !state.signing && !state.busy && !state.picking) load();
 }, 20_000);
