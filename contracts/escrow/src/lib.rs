@@ -276,6 +276,9 @@ pub enum Error {
     BadAmount = 42,
     /// An order needs a title of 1 to 64 bytes.
     BadTitle = 43,
+    /// The referee rules on evidence: once both gate counts are unsealed, or once the agreed
+    /// date has passed with a count still sealed.
+    CountsStillSealed = 44,
 }
 
 // ---------- events ----------
@@ -640,6 +643,11 @@ fn delivery_confirmed(o: &Order) -> bool {
 /// settles it (or the supplier gives the money back).
 fn disputed(o: &Order) -> bool {
     o.gate_met && !delivery_confirmed(o)
+}
+
+/// Both gate counters have unsealed this round, so the counts themselves are on record.
+fn gate_unsealed(o: &Order) -> bool {
+    o.reveals.iter().any(|r| r.role == Role::Receiver) && o.reveals.iter().any(|r| r.role == Role::SupplierRep)
 }
 
 /// Both gate counters (the buyer's receiver and the supplier's rep) have sealed this round.
@@ -1148,6 +1156,12 @@ impl Escrow {
         referee.require_auth();
         if !disputed(&o) {
             return Err(Error::NoDispute);
+        }
+        // The referee rules on evidence: both counts unsealed (and, being disputed, they don't
+        // confirm the delivery), or the agreed date passed with a count still sealed. The second
+        // case keeps a counter who never unseals from freezing the money.
+        if !gate_unsealed(&o) && now(&env) <= o.invoice_by {
+            return Err(Error::CountsStillSealed);
         }
         Ruled { order_id, ruling, by: referee.clone() }.publish(&env);
         match ruling {

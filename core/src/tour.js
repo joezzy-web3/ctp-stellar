@@ -133,6 +133,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
     r = await esc.write('commit_count', [arg.address(pk(who)), arg.u64(id), arg.bytes32(sealHash(id, 0, pk(who), QTY, salt))], pk(who));
     say({ kind: 'step', ok: true, title: `The ${who} seals a count`, text: 'Only a fingerprint goes on-chain; nobody can read the number.', tx: r.hash });
   }
+  await attack('The referee rules before the counts are unsealed', 'rule', [arg.address(pk('referee')), arg.u64(id), nativeToScVal(1, { type: 'u32' })], 'referee', 'CountsStillSealed');
   await attack('The receiver unseals a different number than it sealed', 'reveal_count', [arg.address(pk('receiver')), arg.u64(id), arg.u64(QTY - 1), arg.bytes32(seals.receiver)], 'receiver', 'RevealDoesNotMatchCommit');
   for (const who of ['receiver', 'rep']) {
     r = await esc.write('reveal_count', [arg.address(pk(who)), arg.u64(id), arg.u64(QTY), arg.bytes32(seals[who])], pk(who));

@@ -25,6 +25,7 @@ export const ERRORS = {
   38: 'BackstopNotYet', 39: 'AgentIsSupplier', 40: 'BuyerIsSupplier', 41: 'AgentNotListed',
   42: 'BadAmount',
   43: 'BadTitle',
+  44: 'CountsStillSealed',
 };
 
 const ERROR_WORDS = {
@@ -38,6 +39,7 @@ const ERROR_WORDS = {
   BadAmount: 'the amount must be above zero',
   AgentNotListed: 'the agent that submitted this invoice is no longer listed',
   BadTitle: 'an order needs a title of 1 to 64 bytes',
+  CountsStillSealed: 'the referee rules only once both counts are unsealed, or after the agreed date',
   RefundLocked: 'the supplier accepted, so the money stays locked until the date passes or the referee rules',
   RevealDoesNotMatchCommit: 'the unsealed number does not match the sealed fingerprint',
   NotSupplier: 'only the order’s supplier can do this',

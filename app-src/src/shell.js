@@ -57,7 +57,7 @@ export const ROLES = {
   },
   judge: {
     name: 'Judge mode',
-    line: 'One button, a whole order on testnet, five ways to cheat.',
+    line: 'One button, a whole order on testnet, six ways to cheat.',
     nav: [['', 'Live tour', 0, 'shield']],
     guide: [
       ['Press run', 'A fresh cast and its own escrow, made for this run.'],

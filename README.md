@@ -16,10 +16,10 @@ This is the Stellar build of an idea first built on NEAR and Concordium. The rul
 
 ## For judges: two minutes
 
-1. **One button.** Open [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) and press **Run the whole tour**. No wallet needed. It makes a fresh cast (buyer, supplier, receiver, rep, agent, referee), issues its own test dollar so nobody's USDC is touched, deploys its own escrow from the same code the live escrow runs, and plays one order through: create, accept, two blind counts, the agent's invoice, the supplier's approval, payment. On the way it tries five ways to cheat, and the contract refuses each one and names the check. A lender's agent also buys a pre-clear from ours over x402. Every step links to stellar.expert.
+1. **One button.** Open [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) and press **Run the whole tour**. No wallet needed. It makes a fresh cast (buyer, supplier, receiver, rep, agent, referee), issues its own test dollar so nobody's USDC is touched, deploys its own escrow from the same code the live escrow runs, and plays one order through: create, accept, two blind counts, the agent's invoice, the supplier's approval, payment. On the way it tries six ways to cheat, and the contract refuses each one and names the check. A lender's agent also buys a pre-clear from ours over x402. Every step links to stellar.expert.
 2. **Same tour from a terminal:** `cd core && npm install && npm run tour`. It's also the [`live`](.github/workflows/live.yml) check, run on GitHub every 6 hours with no secrets.
 3. **The paid pre-clear:** `curl -i "https://cleartopay-stellar.vercel.app/api/preclear?order=1"` answers `402 Payment Required` with the terms: $0.01 testnet USDC to the earnings wallet.
-4. **The contract's own tests:** `cargo test --package ctp-escrow` (72 tests).
+4. **The contract's own tests:** `cargo test --package ctp-escrow` (74 tests).
 5. **By hand:** the [console](https://cleartopay-stellar.vercel.app/app/) runs the whole order with the [Varial](https://varialwallet.com/) wallet, one role per tab. The demo cast is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## The five checks
@@ -36,11 +36,12 @@ When all five pass, the agent that invoiced, the supplier or the buyer can ask t
 
 ## Try to fool it
 
-Each of these is refused by the contract itself, with its error code. Judge mode runs the first five live.
+Each of these is refused by the contract itself, with its error code. Judge mode runs the first six live.
 
 | Attempt | Result |
 | --- | --- |
 | The buyer takes the money back after the supplier accepted | Refused, `RefundLocked` #23 |
+| The referee rules before the counts are unsealed | Refused, `CountsStillSealed` #44 |
 | A counter unseals a different number than it sealed | Refused, `RevealDoesNotMatchCommit` #17 |
 | The agent submits a second invoice for the same order | Refused, `InvoiceExists` #18 |
 | The agent approves its own invoice | Refused, `NotSupplier` #2 |
@@ -73,6 +74,7 @@ Anyone can start an escrow from the same uploaded code (wasm `fdd75039…`) with
 ## Design choices
 
 - **Whoever pays never confirms their own delivery.** Every order names a receiver who isn't the buyer. A solo buyer uses a second key of its own: one extra account, so no one marks their own goods as received.
+- **The referee rules on evidence.** It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed, so a counter who never unseals can't freeze the money and a ruling can't jump ahead of the counts.
 - **Each side picks its own counter.** The buyer lists its receiver; the supplier names its rep when it accepts, or names itself when it delivers in person. The contract refuses a rep from the buyer's side.
 - **Line items stay off-chain.** The chain holds the totals and a short title (up to 64 bytes) so everyone named on an order knows what it's for; the lines live in the purchase order. Counters never see the expected quantity, which keeps their counts blind.
 - **One escrow per buyer.** Each company's money, counters and agent stay separate, and a mistake in one can't touch another. The console keeps each wallet's list of escrows in the browser; an on-chain registry of escrows is the next step.
@@ -97,7 +99,7 @@ flowchart LR
 
 | Folder | What's in it |
 | --- | --- |
-| `contracts/escrow` | The Soroban escrow (soroban-sdk 30), with 72 tests |
+| `contracts/escrow` | The Soroban escrow (soroban-sdk 30), with 74 tests |
 | `core` | Shared JS: contract calls, seals, invoices, pre-clear, x402 buyer, the judge tour (14 tests) |
 | `agent` | The agent loop and its MCP server (16 tests) |
 | `app-src` | The console and the pre-clear endpoint, bundled into `web/` |

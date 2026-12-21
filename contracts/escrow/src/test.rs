@@ -1033,3 +1033,40 @@ fn every_order_has_a_title_of_1_to_64_bytes_and_keeps_it() {
     let id = t.c.create_order(&t.new_order(None));
     assert_eq!(t.c.get_order(&id).title, String::from_str(&t.env, "Rice, 50 kg bag x10"));
 }
+
+#[test]
+fn the_referee_rules_only_on_unsealed_counts_or_after_the_date() {
+    let t = setup();
+    // Both sealed, none unsealed: no ruling yet.
+    let id = t.order();
+    t.seal(id, &t.receiver, 90, 1);
+    t.seal(id, &t.rep, QTY, 2);
+    refused!(t.c.try_rule(&t.referee, &id, &Ruling::Delivered), Error::CountsStillSealed);
+    refused!(t.c.try_rule(&t.referee, &id, &Ruling::Refund), Error::CountsStillSealed);
+    // One unsealed: still no ruling.
+    t.unseal(id, &t.rep, QTY, 2);
+    refused!(t.c.try_rule(&t.referee, &id, &Ruling::Delivered), Error::CountsStillSealed);
+    // Both unsealed and they disagree: the referee can rule.
+    t.unseal(id, &t.receiver, 90, 1);
+    t.c.rule(&t.referee, &id, &Ruling::Delivered);
+    assert!(t.c.get_order(&id).ruled_delivered);
+
+    // Both unsealed and they agree with the order: nothing to rule on.
+    let ok = t.order();
+    t.count(ok, QTY, QTY);
+    refused!(t.c.try_rule(&t.referee, &ok, &Ruling::Refund), Error::NoDispute);
+}
+
+#[test]
+fn a_counter_who_never_unseals_cannot_freeze_the_money_past_the_date() {
+    let t = setup();
+    let id = t.order();
+    t.seal(id, &t.receiver, 10, 1); // seals a false count and never unseals
+    t.seal(id, &t.rep, QTY, 2);
+    t.unseal(id, &t.rep, QTY, 2);
+    t.at(DUE);
+    refused!(t.c.try_rule(&t.referee, &id, &Ruling::Delivered), Error::CountsStillSealed);
+    t.at(DUE + 1);
+    t.c.rule(&t.referee, &id, &Ruling::Delivered);
+    assert!(t.c.get_order(&id).ruled_delivered);
+}
