@@ -86,7 +86,7 @@ function start(state) {
   const w = state.wallet;
   const busy = state.busy === 'deploy';
   const n = state.notes.deploy;
-  const gate = !w.address ? 'Connect your Varial wallet: it becomes the buyer of the new escrow.' : !w.onTestnet ? 'Switch Varial to Testnet first.' : '';
+  const gate = !w.address ? 'Connect your wallet: it becomes the buyer of the new escrow.' : !w.onTestnet ? 'Switch your wallet to Testnet first.' : '';
   return `
   <section class="rsec act">
     <div class="rsec-h"><h2>Start your own</h2><span class="hint">One signature</span></div>
@@ -94,7 +94,7 @@ function start(state) {
     <label class="fld"><span>Name it (only in this browser)</span><input id="esc-label" data-in="esc-label" placeholder="Lagos Foods purchasing" value="${esc(state.inputs['esc-label'] ?? '')}"></label>
     ${n ? `<p class="dry ${n.kind}"><span>${n.kind === 'ok' ? '✓' : '!'}</span>${esc(n.text)}</p>` : ''}
     ${gate ? `<p class="aside warn">${esc(gate)}</p>` : ''}
-    <div class="acts end"><button type="button" class="btn pri" data-act="deploy-escrow" ${!gate && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Varial…' : 'Start my escrow'}</button></div>
+    <div class="acts end"><button type="button" class="btn pri" data-act="deploy-escrow" ${!gate && !busy ? '' : 'disabled'}>${busy ? 'Waiting for your wallet…' : 'Start my escrow'}</button></div>
   </section>`;
 }
 
@@ -113,7 +113,7 @@ function setupCard(state) {
     <label class="fld"><span>Supplier · gets paid to its own account</span><input id="su-supplier" data-in="su-supplier" class="mono" placeholder="G…" value="${v('su-supplier')}"></label>
     <div class="acts"><button type="button" class="link" data-act="setup-example">Use the demo cast</button></div>
     ${n ? `<p class="dry ${n.kind}"><span>${n.kind === 'ok' ? '✓' : '!'}</span>${esc(n.text)}</p>` : ''}
-    <div class="acts end"><button type="button" class="btn pri" data-act="setup-escrow" ${busy ? 'disabled' : ''}>${busy ? 'Waiting for Varial…' : 'List them'}</button></div>
+    <div class="acts end"><button type="button" class="btn pri" data-act="setup-escrow" ${busy ? 'disabled' : ''}>${busy ? 'Waiting for your wallet…' : 'List them'}</button></div>
   </section>`;
 }
 

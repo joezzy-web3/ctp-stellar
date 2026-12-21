@@ -237,14 +237,14 @@ function stepReview(d, state) {
   const w = state.wallet;
   const isBuyer = w.address && w.address === state.admin;
   let gate = '';
-  if (!w.address) gate = 'Connect the buyer’s Varial wallet to sign.';
-  else if (!w.onTestnet) gate = 'Switch Varial to Testnet first.';
+  if (!w.address) gate = 'Connect the buyer’s wallet to sign.';
+  else if (!w.onTestnet) gate = 'Switch your wallet to Testnet first.';
   else if (!isBuyer) gate = `Only the buyer’s wallet (${short(state.admin)}) can lock money here. Judges: try Judge mode.`;
   const canSign = isBuyer && w.onTestnet && state.review?.state === 'ok' && !state.signing;
   const next = state.nextId ? `Order <b>#${state.nextId}</b> locks in escrow` : 'This order locks in escrow';
   const signBtn = !w.address
     ? '<button type="button" class="btn gold" data-act="connect">Connect wallet</button>'
-    : `<button type="button" class="btn gold" data-act="sign" ${canSign ? '' : 'disabled'}>${state.signing ? 'Waiting for Varial…' : 'Sign and lock'}</button>`;
+    : `<button type="button" class="btn gold" data-act="sign" ${canSign ? '' : 'disabled'}>${state.signing ? 'Waiting for your wallet…' : 'Sign and lock'}</button>`;
   return `
   <div class="review">
     <div class="rcol">

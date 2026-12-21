@@ -1,5 +1,5 @@
 // The /app console. Reads the escrow straight from Stellar testnet in the browser; signs with
-// Varial (formerly Freighter). No backend and no keys here: the contract decides, the wallet signs.
+// any Stellar wallet (Varial, xBull, Lobstr, WalletConnect). No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
 import { Asset } from '@stellar/stellar-sdk';
 import { TESTNET, arg, checksFor, deployEscrow, isTemplateEscrow, runTour, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
@@ -239,7 +239,7 @@ async function signOrder() {
     load();
   } catch (e) {
     const ce = contractError(e);
-    state.formError = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Varial. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
+    state.formError = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in your wallet. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
   } finally {
     state.signing = false;
     paint();
@@ -275,7 +275,7 @@ async function run(key, fn, okText) {
     await load();
   } catch (e) {
     const ce = contractError(e);
-    const text = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Varial. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
+    const text = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in your wallet. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
     state.notes[key] = { kind: ce ? 'no' : 'warn', text };
   } finally {
     state.busy = null;
@@ -370,14 +370,17 @@ root.addEventListener('click', async (ev) => {
     case 'flash-x':
       state.flash = null;
       return paint();
+    case 'profile':
+      return wallet.profile();
     case 'connect':
       state.wallet.busy = true;
       paint();
       try {
         await readWallet(await wallet.connect());
+        followWallet();
       } catch (e) {
         state.wallet.busy = false;
-        state.flash = e.message === 'NO_WALLET' ? { kind: 'warn', text: 'Varial isn’t installed in this browser.', href: 'https://varialwallet.com/' } : { kind: 'warn', text: `Varial: ${e.message}` };
+        if (!/closed|cancel|reject|declin/i.test(e.message)) state.flash = { kind: 'warn', text: `Wallet: ${e.message}` };
       }
       if (d.step === 3) dryRun();
       return paint();
@@ -536,7 +539,7 @@ root.addEventListener('click', async (ev) => {
         state.notes.setup = null;
       } catch (e) {
         state.busy = null;
-        state.notes.deploy = { kind: 'warn', text: /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Varial. Nothing was sent.' : String(e?.message ?? e).slice(0, 160) };
+        state.notes.deploy = { kind: 'warn', text: /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in your wallet. Nothing was sent.' : String(e?.message ?? e).slice(0, 160) };
       }
       return paint();
     }
@@ -640,9 +643,16 @@ window.addEventListener('hashchange', () => {
 
 paint();
 load();
-wallet.resume().then((w) => w && readWallet(w).then(paint)).catch(() => {});
+wallet
+  .resume()
+  .then((w) => {
+    if (!w) return;
+    followWallet();
+    return readWallet(w).then(paint);
+  })
+  .catch(() => {});
 
-// Switching account in Varial switches the page: the role card, gates and buttons follow.
+// Switching account in the wallet switches the page: the role card, gates and buttons follow.
 let following = false;
 function followWallet() {
   if (following) return;
@@ -654,9 +664,12 @@ function followWallet() {
     state.flash = { kind: 'ok', text: `Switched to ${w.address.slice(0, 4)}…${w.address.slice(-4)}${w.onTestnet ? '' : ' (not on Testnet)'}.` };
     if (route().page === 'new' && state.draft.step === 3) dryRun();
     paint();
+  }, () => {
+    state.wallet = { address: null, onTestnet: true, role: null, supplier: null, busy: false };
+    state.flash = { kind: 'ok', text: 'Wallet disconnected.' };
+    paint();
   });
 }
-wallet.hasWallet().then((ok) => ok && followWallet());
 setInterval(() => {
   if (document.visibilityState === 'visible' && !state.signing && !state.busy && !state.picking) load();
 }, 20_000);
