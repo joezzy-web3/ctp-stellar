@@ -7,7 +7,7 @@ import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDr
 import { dashboard } from './dashboard.js';
 import { roleDashboard } from './roledash.js';
 import { judgePage } from './judge.js';
-import { SETUP_EXAMPLE, escrowsPage, rememberEscrow, shareLink } from './escrows.js';
+import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
 import { CAST, peoplePage, readPeople } from './people.js';
 import { countsPage, roleOn, sealKey } from './signer.js';
 import { acceptPage, invoicesPage } from './supplier.js';
@@ -165,6 +165,7 @@ async function loadPeople() {
 }
 
 async function readWallet(w) {
+  if (state.escrow !== TESTNET.escrow) rememberEscrow(w.address, state.escrow);
   const role = await reader.signerRole(w.address).catch(() => null);
   const supplier = await reader.supplier(w.address).catch(() => null);
   state.wallet = { ...state.wallet, ...w, role, supplier, busy: false };
@@ -339,6 +340,10 @@ root.addEventListener('click', (ev) => {
 window.addEventListener('focus', () => setTimeout(() => (state.picking = false), 1500));
 
 root.addEventListener('click', async (ev) => {
+  if (state.menuOpen && !ev.target.closest('.em')) {
+    state.menuOpen = false;
+    paint();
+  }
   const row = ev.target.closest('[data-order]');
   const act = ev.target.closest('[data-act]')?.dataset.act;
   if (row && !act) {
@@ -474,14 +479,40 @@ root.addEventListener('click', async (ev) => {
       return;
     }
     case 'switch-escrow':
+      state.menuOpen = false;
       return switchEscrow(ev.target.closest('[data-id]').dataset.id);
+    case 'menu':
+      state.menuOpen = !state.menuOpen;
+      return paint();
+    case 'menu-close':
+      state.menuOpen = false;
+      return;
+    case 'rename':
+      state.renaming = ev.target.closest('[data-id]').dataset.id;
+      state.inputs['esc-rename'] = undefined;
+      return paint();
+    case 'rename-cancel':
+      state.renaming = null;
+      return paint();
+    case 'rename-save': {
+      const label = String(state.inputs['esc-rename'] ?? '').trim();
+      if (label) renameEscrow(state.wallet.address, ev.target.closest('[data-id]').dataset.id, label.slice(0, 40));
+      state.renaming = null;
+      return paint();
+    }
+    case 'forget-escrow': {
+      const id = ev.target.closest('[data-id]').dataset.id;
+      forgetEscrow(state.wallet.address, id);
+      if (id === state.escrow) return switchEscrow(state.demoEscrow);
+      return paint();
+    }
     case 'open-escrow': {
       const id = String(state.inputs['esc-open'] ?? '').trim();
       if (!/^C[A-Z2-7]{55}$/.test(id)) {
         state.flash = { kind: 'warn', text: 'That isn’t a contract address (it starts with C, 56 characters).' };
         return paint();
       }
-      rememberEscrow(id, 'Opened by address');
+      rememberEscrow(state.wallet.address, id, 'Opened by address');
       return switchEscrow(id);
     }
     case 'copy-link':
@@ -498,7 +529,7 @@ root.addEventListener('click', async (ev) => {
       paint();
       try {
         const r = await deployEscrow({ admin: state.wallet.address, sign: wallet.sign, server: reader.server });
-        rememberEscrow(r.escrow, String(state.inputs['esc-label'] ?? '').trim() || 'My escrow');
+        rememberEscrow(state.wallet.address, r.escrow, String(state.inputs['esc-label'] ?? '').trim() || 'My escrow');
         state.busy = null;
         switchEscrow(r.escrow);
         state.flash = { kind: 'ok', text: 'Your escrow is live. Next: list your receiver, agent and supplier.', href: `${TESTNET.explorer}/tx/${r.hash}`, hrefText: 'See the transaction' };

@@ -2,12 +2,29 @@
 import { esc, short, store } from './util.js';
 import { CAST } from './people.js';
 
-const KEY = 'ctp.stellar.escrows.v1';
-export const myEscrows = () => store.get(KEY, []);
-export function rememberEscrow(id, label) {
-  const list = myEscrows().filter((e) => e.id !== id);
-  list.unshift({ id, label, at: Date.now() });
-  store.set(KEY, list.slice(0, 12));
+// Each wallet keeps its own list of escrows (started or opened while connected), with names.
+const key = (addr) => `ctp.stellar.escrows.v1.${addr || 'anon'}`;
+export const myEscrows = (addr) => store.get(key(addr), []);
+export function rememberEscrow(addr, id, label) {
+  const list = myEscrows(addr);
+  const had = list.find((e) => e.id === id);
+  const next = [{ id, label: label || had?.label || 'My escrow', at: Date.now() }, ...list.filter((e) => e.id !== id)];
+  store.set(key(addr), next.slice(0, 20));
+}
+export function renameEscrow(addr, id, label) {
+  store.set(key(addr), myEscrows(addr).map((e) => (e.id === id ? { ...e, label } : e)));
+}
+export function forgetEscrow(addr, id) {
+  store.set(key(addr), myEscrows(addr).filter((e) => e.id !== id));
+}
+/** The name shown for an escrow: the demo's, or this wallet's name for it. */
+export function labelOf(state, id) {
+  if (id === state.demoEscrow) return 'Demo';
+  return myEscrows(state.wallet.address).find((e) => e.id === id)?.label ?? `${id.slice(0, 4)}…${id.slice(-4)}`;
+}
+/** Demo first, then this wallet's escrows. */
+export function escrowList(state) {
+  return [{ id: state.demoEscrow, label: 'Demo', demo: true }, ...myEscrows(state.wallet.address).filter((e) => e.id !== state.demoEscrow)];
 }
 export const shareLink = (id) => `${location.origin}/app/?escrow=${id}`;
 
@@ -21,7 +38,7 @@ function current(state) {
         : '<span class="hint">checking its code…</span>';
   return `
   <section class="rsec act">
-    <div class="rsec-h"><h2>Open now${state.escrow === state.demoEscrow ? ' <span class="h2t">Demo escrow</span>' : ''}</h2>${code}</div>
+    <div class="rsec-h"><h2>Open now <span class="h2t">${esc(labelOf(state, state.escrow))}</span></h2>${code}</div>
     <ul class="rw">
       <li><span>Escrow</span><b class="mono">${esc(state.escrow)}</b></li>
       <li><span>Buyer</span><b class="mono">${esc(c.admin ? short(c.admin) : '…')}</b>${state.wallet.address && c.admin === state.wallet.address ? '<em>this wallet</em>' : ''}</li>
@@ -32,22 +49,37 @@ function current(state) {
 }
 
 function switcher(state) {
-  const mine = myEscrows();
-  const rows = [{ id: state.demoEscrow, label: 'Demo escrow' }, ...mine.filter((e) => e.id !== state.demoEscrow)]
-    .map(
-      (e) => `<li><b>${esc(e.label)}</b><span class="mono">${esc(short(e.id))}</span>${
-        e.id === state.escrow ? '<span class="tag">open</span>' : `<button type="button" class="link" data-act="switch-escrow" data-id="${esc(e.id)}">Open</button>`
-      }</li>`,
-    )
+  const rows = escrowList(state)
+    .map((e) => {
+      const open = e.id === state.escrow;
+      if (state.renaming === e.id) {
+        return `<li><span class="inline"><input id="esc-rename" data-in="esc-rename" value="${esc(state.inputs['esc-rename'] ?? e.label)}"><button type="button" class="btn line sm" data-act="rename-save" data-id="${esc(e.id)}">Save</button></span><span></span><button type="button" class="link" data-act="rename-cancel">Cancel</button></li>`;
+      }
+      return `<li><b>${esc(e.label)}</b><span class="mono">${esc(short(e.id))}</span><span class="eacts">${
+        e.demo ? '' : `<button type="button" class="link" data-act="rename" data-id="${esc(e.id)}">Rename</button><button type="button" class="link" data-act="forget-escrow" data-id="${esc(e.id)}">Remove</button>`
+      }${open ? '<span class="tag">open</span>' : `<button type="button" class="link" data-act="switch-escrow" data-id="${esc(e.id)}">Open</button>`}</span></li>`;
+    })
     .join('');
   return `
   <section class="rsec act">
-    <div class="rsec-h"><h2>Switch escrow</h2></div>
+    <div class="rsec-h"><h2>${state.wallet.address ? 'This wallet’s escrows' : 'Escrows'}</h2><span class="hint">${state.wallet.address ? 'Kept in this browser for this wallet' : 'Connect a wallet to keep its own list'}</span></div>
     <ul class="elist">${rows}</ul>
     <label class="fld"><span>Open another by its address</span>
       <span class="inline"><input id="esc-open" data-in="esc-open" class="mono" spellcheck="false" autocomplete="off" placeholder="C…" value="${esc(state.inputs['esc-open'] ?? '')}"><button type="button" class="btn line" data-act="open-escrow">Open</button></span>
     </label>
   </section>`;
+}
+
+/** The top-bar menu: escrows for this wallet, a check on the open one, and the way to manage them. */
+export function escrowMenu(state) {
+  const items = escrowList(state)
+    .map((e) => `<button type="button" class="em-item" data-act="switch-escrow" data-id="${esc(e.id)}"><b>${esc(e.label)}</b><span class="mono">${e.demo ? 'test accounts' : esc(short(e.id))}</span>${e.id === state.escrow ? '<i>✓</i>' : '<i></i>'}</button>`)
+    .join('');
+  return `
+  <div class="em">
+    <button type="button" class="em-btn" data-act="menu" aria-expanded="${state.menuOpen ? 'true' : 'false'}">${esc(labelOf(state, state.escrow))} <span aria-hidden="true">▾</span></button>
+    ${state.menuOpen ? `<div class="em-pop" role="menu"><span class="em-h">Escrows</span>${items}<a class="em-manage" href="#/buyer/escrows" data-act="menu-close">Start, open or rename <span>→</span></a></div>` : ''}
+  </div>`;
 }
 
 function start(state) {

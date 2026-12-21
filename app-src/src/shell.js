@@ -1,5 +1,6 @@
 // The frame around every page: role tabs, the testnet banner, the role's guide, the role card.
 import { ROLE } from '@ctp/core';
+import { escrowMenu } from './escrows.js';
 import { ICONS } from './icons.js';
 import { esc, short } from './util.js';
 
@@ -140,6 +141,7 @@ export function shell(state, route, content) {
   <div class="wrap">
     <header class="bar">
       <a class="brand" href="/"><i class="flag"></i>Clear to Pay</a>
+      ${escrowMenu(state)}
       <nav class="tabs" aria-label="Roles">${tabs(route.role)}</nav>
       ${walletButton(w)}
     </header>
