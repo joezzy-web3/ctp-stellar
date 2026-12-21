@@ -35,7 +35,9 @@ function current(state) {
       ? '<span class="st ok">Runs the Clear to Pay template</span>'
       : c.template === false
         ? '<span class="st hold">Different code: not a Clear to Pay escrow</span>'
-        : '<span class="hint">checking its code…</span>';
+        : c.template === null && c.checked
+          ? '<span class="hint">Couldn\'t read its code, refresh to retry</span>'
+          : '<span class="hint">checking its code…</span>';
   return `
   <section class="rsec act">
     <div class="rsec-h"><h2>Open now <span class="h2t">${esc(labelOf(state, state.escrow))}</span></h2>${code}</div>

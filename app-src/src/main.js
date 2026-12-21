@@ -124,7 +124,7 @@ async function load() {
     if (!state.escrowInfo || state.escrowInfo.id !== state.escrow) {
       state.escrowInfo = { id: state.escrow, admin: cfg.admin, template: null };
       isTemplateEscrow(reader.server, state.escrow).then((t) => {
-        if (state.escrowInfo?.id === state.escrow) state.escrowInfo.template = t;
+        if (state.escrowInfo?.id === state.escrow) Object.assign(state.escrowInfo, { template: t, checked: true });
         paint();
       });
     }

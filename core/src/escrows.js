@@ -56,10 +56,16 @@ export async function escrowCode(server, escrowId) {
   const inst = await server.getContractInstance(escrowId);
   const ex = inst?.executable;
   const raw = ex?.value ?? ex?.wasmHash ?? (typeof ex?.wasmHash === 'function' ? ex.wasmHash() : null);
-  return raw ? Buffer.from(raw).toString('hex') : null;
+  return raw ? [...new Uint8Array(raw)].map((b) => b.toString(16).padStart(2, '0')).join('') : null;
 }
 
-/** True when the escrow runs the Clear to Pay template, byte for byte. */
+/** True when the escrow runs the Clear to Pay template, byte for byte; null when the node can't be read. */
 export async function isTemplateEscrow(server, escrowId, wasmHash = TESTNET.wasmHash) {
-  return (await escrowCode(server, escrowId).catch(() => null)) === wasmHash;
+  let code;
+  try {
+    code = await escrowCode(server, escrowId);
+  } catch {
+    return null;
+  }
+  return code === wasmHash;
 }
