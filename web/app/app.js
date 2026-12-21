@@ -92,14 +92,14 @@ Notes: ${e.notes}`:"","","Payment clears only when the invoice, both blind count
     </button>`).join("")}
   </div>`:'<div class="card empty">No orders on this escrow yet.</div>'}function Wt(e,t,s){let d=Math.PI+e/5*Math.PI+.025,c=Math.PI+(e+1)/5*Math.PI-.05/2,u=h=>`${(100+80*Math.cos(h)).toFixed(1)} ${(100+80*Math.sin(h)).toFixed(1)}`;return`<path d="M${u(d)} A80 80 0 0 1 ${u(c)}" fill="none" stroke="${t?s:"#E4E7EC"}" stroke-width="16"></path>`}function Yt(e){if(e.paid)return"Cleared and paid to the supplier\u2019s own account.";let t=e.preview?.codes??[];return t.length?t.map(s=>ue[s]??`code ${s}`).join("; ").replace(/^./,s=>s.toUpperCase())+".":"Every check passes. The next payment request clears it."}function be(e){if(!e)return"";let t=e.checks.filter(a=>a.ok).length,s=t===5?"#1E8E5E":"#E3B23C";return`
   <div class="card">
-    <div class="card-h"><b>Order #${e.id}</b><span class="hint">${t} of 5 checks</span></div>
+    <div class="card-h"><b>Order #${e.id}</b><span class="hint">${e.checks.some(a=>a.unknown)?"not verified":`${t} of 5 checks`}</span></div>
     ${e.title?`<p class="dtitle">${i(e.title)}</p>`:""}
     <svg viewBox="0 0 200 112" class="gauge" role="img" aria-label="${t} of 5 checks pass">
       ${e.checks.map((a,r)=>Wt(r,a.ok,s)).join("")}
-      <text x="100" y="98" text-anchor="middle" font-size="24" font-weight="600" fill="#10264A">${e.paid?"Paid":t===5?"Ready":"Held"}</text>
+      <text x="100" y="98" text-anchor="middle" font-size="24" font-weight="600" fill="#10264A">${e.paid?"Paid":e.checks.some(a=>a.unknown)?"\u2026":t===5?"Ready":"Held"}</text>
     </svg>
     <ul class="checks">${e.checks.map(a=>`<li class="${a.ok?"ok":"no"}"><span>${a.ok?"\u2713":"\xB7"}</span>${i(a.name)}</li>`).join("")}</ul>
-    <p class="why">${i(Yt(e))}</p>
+    <p class="why">${i(e.checks.some(a=>a.unknown)?"Couldn\u2019t get the contract\u2019s answer for this order right now; nothing is shown as passed until it can be verified.":Yt(e))}</p>
   </div>`}function Gt(e){if(!e)return"No orders yet. I invoice each one as soon as the supplier accepts it.";if(e.paid)return`Order ${e.id} is paid. I only ever asked; the contract decided.`;if(e.status==="Ready to pay")return`Order ${e.id} would clear now. I\u2019ll ask the contract to pay it on my next pass.`;if(!e.invoice)return`Order ${e.id} needs its invoice. I\u2019ll submit it as soon as it\u2019s in my folder.`;let t=e.preview?.codes??[];return t.includes(5)?`Order ${e.id} is waiting on the supplier\u2019s approval. I\u2019ll pay it the moment the contract would clear it.`:`Order ${e.id} is held: ${t.map(s=>ue[s]).join("; ")||"a check is open"}.`}function He(e,t){return`
   <div class="card agent">
     <div class="agent-h"><span class="mark"><i class="flag"></i></span><div><b>Agent</b><span>${i(g(e.agent))} \xB7 ${e.agentListed?"listed by the buyer":"not listed"}</span></div></div>

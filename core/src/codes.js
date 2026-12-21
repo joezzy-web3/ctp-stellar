@@ -73,6 +73,8 @@ export const CHECKS = [
 /** Which of the five checks pass, from an order and its preview. A paid order passed them all. */
 export function checksFor(order, preview) {
   if (order.paid) return CHECKS.map((c) => ({ ...c, ok: true }));
+  // No answer from the contract means we don't know: never show an unverified check as passed.
+  if (!preview && !order.refunded) return CHECKS.map((c) => ({ ...c, ok: false, unknown: true }));
   const failing = new Set(preview?.codes ?? []);
   // Approval and amount are about an invoice: with none yet, they have not passed, whatever
   // the contract lists first (it names the missing invoice, code 1).

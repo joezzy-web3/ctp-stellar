@@ -43,3 +43,18 @@ test('finds the one invoice that names the order, refuses two', () => {
   writeFileSync(join(dir, 'c.txt'), 'PO #2\nTotal 6 USDC');
   assert.throws(() => findInvoiceFor(dir, 2), /exactly one/);
 });
+
+test('a symbolic link in the invoice folder is refused, even one that looks like an invoice', async () => {
+  const { mkdtempSync, writeFileSync, symlinkSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { readInvoice, listInvoices } = await import('../src/invoice.js');
+  const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+  const outside = mkdtempSync(join(tmpdir(), 'secret-'));
+  writeFileSync(join(outside, '.env'), 'CTP_AGENT_SECRET=SXXXX\n');
+  symlinkSync(join(outside, '.env'), join(dir, 'invoice-9.txt'));
+  writeFileSync(join(dir, 'invoice-1.txt'), 'PO #1\nTotal 10.00 USDC\n');
+  assert.throws(() => readInvoice(dir, 'invoice-9.txt'), /links and folders are refused/);
+  assert.deepEqual(listInvoices(dir), ['invoice-1.txt']);
+  assert.equal(readInvoice(dir, 'invoice-1.txt').text.startsWith('PO #1'), true);
+});

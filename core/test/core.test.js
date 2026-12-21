@@ -170,7 +170,7 @@ test('buying a pre-clear: a price over the spending cap is refused before anythi
     return new Response('{}', { status: 402, headers: { 'PAYMENT-REQUIRED': Buffer.from(JSON.stringify(required)).toString('base64') } });
   };
   // The seller asks 0.10 USDC; the cap is 0.05.
-  await assert.rejects(buyPreclear({ url: 'https://seller.test/api/preclear', order: 1, secret: Keypair.random().secret(), maxUsdc: 0.05, fetchFn }), /spending cap/);
+  await assert.rejects(buyPreclear({ url: 'https://seller.test/api/preclear', order: 1, secret: Keypair.random().secret(), maxUsdc: 0.05, fetchFn }), /over the spending cap/);
   assert.equal(calls, 1);
   await assert.rejects(buyPreclear({ url: 'https://seller.test/api/preclear', order: 1, secret: null, fetchFn }), /no spending wallet/);
 });
@@ -192,4 +192,30 @@ test('escrow code: reads the wasm hash of a deployed escrow', async () => {
   assert.equal(await escrowCode(server, TESTNET.escrow), hash);
   assert.equal(await isTemplateEscrow(server, TESTNET.escrow, hash), true);
   assert.equal(await escrowCode(server, 'not-a-contract'), null);
+});
+
+test('buying a pre-clear: another asset, network or recipient is refused before signing', async () => {
+  const { buyPreclear } = await import('../src/index.js');
+  const { Keypair } = await import('@stellar/stellar-sdk');
+  const good = { scheme: 'exact', network: 'stellar:testnet', amount: '100000', asset: TESTNET.usdc, payTo: TESTNET.earnAddress, maxTimeoutSeconds: 120, extra: { areFeesSponsored: true } };
+  const offer = (accepts) => async () => new Response('{}', { status: 402, headers: { 'PAYMENT-REQUIRED': Buffer.from(JSON.stringify({ x402Version: 2, error: 'Payment required', resource: { url: TESTNET.preclearUrl }, accepts })).toString('base64') } });
+  const secret = Keypair.random().secret();
+  const tryWith = (accepts) => buyPreclear({ order: 1, secret, fetchFn: offer(accepts) });
+  await assert.rejects(tryWith([{ ...good, asset: 'CCOBXFP7FZBYGFCBNRBT5UZL3AIBHO47UWFKVCSVKHAMUJNJZJIOZPJA' }]), /refused to pay: asset|not allowed|allowedAssets|default assets/);
+  await assert.rejects(tryWith([{ ...good, payTo: Keypair.random().publicKey() }]), /refused to pay: recipient/);
+  await assert.rejects(tryWith([{ ...good, network: 'stellar:pubnet' }]), /refused to pay: network|not allowed|allowedAssets|default assets/);
+  await assert.rejects(tryWith([{ ...good, amount: '0' }]), /refused to pay: a zero amount/);
+  // A bad first option next to a good one: the good one is chosen; signing then needs the network,
+  // so this stops after selection, past the point a bad option could have been picked.
+  let picked = null;
+  await buyPreclear({ order: 1, secret, fetchFn: offer([{ ...good, payTo: Keypair.random().publicKey() }, good]) }).catch((e) => (picked = String(e.message)));
+  assert.doesNotMatch(picked ?? '', /refused to pay/);
+});
+
+test('checks: without the contract preview nothing shows as passed', async () => {
+  const { checksFor } = await import('../src/index.js');
+  const order = { paid: false, refunded: false, invoice: { invoice_hash: 'aa', amount: '1' }, supplier_approval: { invoice_hash: 'aa', amount: '1' } };
+  const c = checksFor(order, null);
+  assert.ok(c.every((x) => x.ok === false && x.unknown === true));
+  assert.ok(checksFor({ paid: true }, null).every((x) => x.ok));
 });

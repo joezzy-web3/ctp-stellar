@@ -95,10 +95,19 @@ export function makeAi(ai, tools, { client, log = () => {} } = {}) {
             out = { error: e.message };
           }
         }
-        log({ type: 'ai_tool', order_id: orderId, tool: call.function.name, args, result: out });
+        // The log keeps what was decided, never a file's contents: invoice text stays in the invoice folder.
+        log({ type: 'ai_tool', order_id: orderId, tool: call.function.name, args, result: redact(out) });
         messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(out) });
       }
     }
     return { note: 'stopped after 8 turns', submitted: submits > 0 };
   };
+}
+
+/** A tool result for the log: file text replaced by its length; everything else kept. */
+function redact(out) {
+  if (!out || typeof out !== 'object') return out;
+  const copy = Array.isArray(out) ? [...out] : { ...out };
+  if (typeof copy.text === 'string') copy.text = `[${copy.text.length} characters, not logged]`;
+  return copy;
 }

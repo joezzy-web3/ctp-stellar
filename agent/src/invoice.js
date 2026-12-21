@@ -1,6 +1,6 @@
 // Invoices: read only from the invoice folder, fingerprinted exactly as `sha256sum` would.
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
 
 const MAX_BYTES = 1_000_000;
@@ -14,17 +14,36 @@ export function invoicePath(dir, name) {
   return p;
 }
 
+/**
+ * Reads one invoice. Only a regular file that really sits in the invoice folder: a symbolic link
+ * (which could point at agent/.env or a key file) is refused, and the folder itself is resolved
+ * to its real path first. The file is opened once and checked through that handle, so it can't
+ * be swapped between the check and the read.
+ */
 export function readInvoice(dir, name) {
   const p = invoicePath(dir, name);
-  const st = statSync(p);
-  if (!st.isFile() || st.size > MAX_BYTES) throw new Error('not an invoice file (missing or over 1 MB)');
-  const buf = readFileSync(p);
-  return { name, hash: createHash('sha256').update(buf).digest('hex'), text: buf.toString('utf8') };
+  const lst = lstatSync(p);
+  if (lst.isSymbolicLink() || !lst.isFile()) throw new Error('not an invoice file (links and folders are refused)');
+  const realRoot = realpathSync(resolve(dir));
+  if (!realpathSync(p).startsWith(realRoot + sep)) throw new Error('that file is outside the invoice folder');
+  const fd = openSync(p, 'r');
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile() || st.size > MAX_BYTES || st.ino !== lst.ino) throw new Error('not an invoice file (missing, changed or over 1 MB)');
+    const buf = readFileSync(fd);
+    return { name, hash: createHash('sha256').update(buf).digest('hex'), text: buf.toString('utf8') };
+  } finally {
+    closeSync(fd);
+  }
 }
 
 export function listInvoices(dir) {
   try {
-    return readdirSync(resolve(dir)).filter((n) => !n.startsWith('.') && statSync(join(dir, n)).isFile());
+    return readdirSync(resolve(dir)).filter((n) => {
+      if (n.startsWith('.')) return false;
+      const st = lstatSync(join(dir, n));
+      return st.isFile() && !st.isSymbolicLink();
+    });
   } catch {
     return [];
   }

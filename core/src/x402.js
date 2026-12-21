@@ -12,17 +12,31 @@ const UNITS = 10_000_000; // USDC has 7 decimals
  * Buys one pre-clear. `secret` is the spending wallet's S… key (testnet, hot wallet only).
  * Returns { answer, paid_usdc, settlement: { transaction, payer } }.
  */
-export async function buyPreclear({ url = TESTNET.preclearUrl, order, escrow = null, invoice = null, secret, maxUsdc = 0.05, rpcUrl = TESTNET.rpcUrl, fetchFn = globalThis.fetch }) {
+export async function buyPreclear({ url = TESTNET.preclearUrl, order, escrow = null, invoice = null, secret, maxUsdc = 0.05, asset = TESTNET.usdc, payTo, rpcUrl = TESTNET.rpcUrl, fetchFn = globalThis.fetch }) {
   if (!secret) throw new Error('no spending wallet: set its secret first');
   const cap = Math.round(Number(maxUsdc) * UNITS);
+  // Who may be paid: our own endpoint is paid only to our earnings wallet. For another seller,
+  // pass its address as `payTo`; without one, any recipient is accepted but the asset, the network
+  // and the cap still hold.
+  const expectPayTo = payTo ?? (url === TESTNET.preclearUrl ? TESTNET.earnAddress : null);
   let price = null;
   const client = new x402Client((_version, accepts) => {
-    // Only Stellar testnet USDC, and never above the cap.
-    const ok = accepts.filter((a) => a.network === 'stellar:testnet' && Number(a.amount) <= cap);
-    if (!ok.length) {
-      const asked = accepts.map((a) => `${Number(a.amount) / UNITS} on ${a.network}`).join(', ');
-      throw new Error(`price over the spending cap of ${maxUsdc} USDC (asked: ${asked})`);
-    }
+    // Every term is checked before anything is signed: testnet, USDC, the recipient, and an
+    // amount above zero and within the cap. A bad first option can't hide a good second one.
+    const why = (a) =>
+      a.network !== 'stellar:testnet'
+        ? `network ${a.network}`
+        : a.asset !== asset
+          ? `asset ${a.asset}`
+          : expectPayTo && a.payTo !== expectPayTo
+            ? `recipient ${a.payTo}`
+            : !(Number(a.amount) > 0)
+              ? 'a zero amount'
+              : Number(a.amount) > cap
+                ? `${Number(a.amount) / UNITS} USDC, over the spending cap of ${maxUsdc}`
+                : null;
+    const ok = accepts.filter((a) => !why(a));
+    if (!ok.length) throw new Error(`refused to pay: ${accepts.map(why).join('; ')}`);
     price = Number(ok[0].amount);
     return ok[0];
   }).register('stellar:*', new ExactStellarScheme(createEd25519Signer(secret, 'stellar:testnet'), { url: rpcUrl }));

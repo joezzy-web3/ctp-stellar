@@ -84,14 +84,14 @@ function detail(o) {
   const color = passed === 5 ? '#1E8E5E' : '#E3B23C';
   return `
   <div class="card">
-    <div class="card-h"><b>Order #${o.id}</b><span class="hint">${passed} of 5 checks</span></div>
+    <div class="card-h"><b>Order #${o.id}</b><span class="hint">${o.checks.some((c) => c.unknown) ? 'not verified' : `${passed} of 5 checks`}</span></div>
     ${o.title ? `<p class="dtitle">${esc(o.title)}</p>` : ''}
     <svg viewBox="0 0 200 112" class="gauge" role="img" aria-label="${passed} of 5 checks pass">
       ${o.checks.map((c, i) => arc(i, c.ok, color)).join('')}
-      <text x="100" y="98" text-anchor="middle" font-size="24" font-weight="600" fill="#10264A">${o.paid ? 'Paid' : passed === 5 ? 'Ready' : 'Held'}</text>
+      <text x="100" y="98" text-anchor="middle" font-size="24" font-weight="600" fill="#10264A">${o.paid ? 'Paid' : o.checks.some((c) => c.unknown) ? '…' : passed === 5 ? 'Ready' : 'Held'}</text>
     </svg>
     <ul class="checks">${o.checks.map((c) => `<li class="${c.ok ? 'ok' : 'no'}"><span>${c.ok ? '✓' : '·'}</span>${esc(c.name)}</li>`).join('')}</ul>
-    <p class="why">${esc(reasonFor(o))}</p>
+    <p class="why">${esc(o.checks.some((c) => c.unknown) ? 'Couldn’t get the contract’s answer for this order right now; nothing is shown as passed until it can be verified.' : reasonFor(o))}</p>
   </div>`;
 }
 

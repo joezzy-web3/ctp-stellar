@@ -11,7 +11,7 @@ import { HTTPFacilitatorClient } from '@x402/core/server';
 import { paymentMiddleware, x402ResourceServer } from '@x402/hono';
 import { ExactStellarScheme } from '@x402/stellar/exact/server';
 import { StrKey } from '@stellar/stellar-sdk';
-import { TESTNET, createEscrow, preclear } from '@ctp/core';
+import { TESTNET, createEscrow, isTemplateEscrow, preclear } from '@ctp/core';
 
 const NETWORK = 'stellar:testnet';
 const PRICE = '$0.01';
@@ -43,8 +43,14 @@ app.get('/api/preclear', async (c) => {
   if (!StrKey.isValidContract(escrow)) return c.json({ error: 'escrow must be a contract address (C…)' }, 400);
   if (invoice && !/^[0-9a-fA-F]{64}$/.test(invoice)) return c.json({ error: 'invoice must be a sha256 in hex' }, 400);
   try {
-    const answer = await preclear(createEscrow({ ...TESTNET, escrow }), order, { invoiceHash: invoice || null });
-    return c.json({ ...answer, sold_by: 'Clear to Pay agent', price: PRICE, network: NETWORK });
+    const esc = createEscrow({ ...TESTNET, escrow });
+    // Only answer for escrows running the Clear to Pay template, byte for byte. Anything else gets
+    // an error, and an error is never charged: settlement only follows a successful answer.
+    if (escrow !== TESTNET.escrow && !(await isTemplateEscrow(esc.server, escrow))) {
+      return c.json({ error: 'not a Clear to Pay escrow: its code is not the template, so no answer is sold for it' }, 422);
+    }
+    const answer = await preclear(esc, order, { invoiceHash: invoice || null });
+    return c.json({ ...answer, verified_template: TESTNET.wasmHash, sold_by: 'Clear to Pay agent', price: PRICE, network: NETWORK });
   } catch (e) {
     return c.json({ error: `could not read that order: ${String(e?.message ?? e).slice(0, 120)}` }, 404);
   }

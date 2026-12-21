@@ -76,6 +76,7 @@ Anyone can start an escrow from the same uploaded code (wasm `fdd75039…`) with
 - **Each side picks its own counter.** The buyer lists its receiver; the supplier names its rep when it accepts, or names itself when it delivers in person. The contract refuses a rep from the buyer's side.
 - **Line items stay off-chain.** The chain holds the totals and a short title (up to 64 bytes) so everyone named on an order knows what it's for; the lines live in the purchase order. Counters never see the expected quantity, which keeps their counts blind.
 - **One escrow per buyer.** Each company's money, counters and agent stay separate, and a mistake in one can't touch another. The console keeps each wallet's list of escrows in the browser; an on-chain registry of escrows is the next step.
+- **Orders don't expire out of storage.** Every entry the contract touches is kept alive for 90 days past its last use, and since Protocol 23 an archived entry is restored automatically by the next call that needs it, so a long-quiet order can still pay or refund.
 - **The payout hold is 60 seconds on testnet** so a demo finishes, and 24 hours with the `mainnet` build feature.
 - **Testnet only, by design for now.** Judge mode uses its own test dollar so judges running it at the same time can't drain anything; the live escrow uses Circle's testnet USDC.
 - **Only fingerprints go on-chain.** Invoices, counts before unsealing and receipts are hashes. The seal salt stays in the counter's browser, with a downloadable backup.
