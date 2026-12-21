@@ -17,7 +17,7 @@ export const ROLES = {
   signer: {
     name: 'Delivery signer',
     line: 'Count what arrived. Your number stays sealed until both are in.',
-    nav: [['', 'Dashboard', 0, 'dashboard'], ['counts', 'My counts', true, 'count']],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['counts', 'My counts', 0, 'count']],
     guide: [
       ['Count', 'Seal your number. Nobody can read it.'],
       ['Unseal', 'Once both seals are in.'],
@@ -27,7 +27,7 @@ export const ROLES = {
   supplier: {
     name: 'Supplier',
     line: 'Accept orders, name your rep, approve your invoice.',
-    nav: [['', 'Dashboard', 0, 'dashboard'], ['accept', 'To accept', true, 'inbox'], ['invoices', 'Invoices', true, 'file']],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['accept', 'To accept', 0, 'inbox'], ['invoices', 'Invoices', 0, 'file']],
     guide: [
       ['Accept', 'Agree the date and name who counts for you.'],
       ['Deliver', 'The agent submits your invoice.'],
@@ -135,7 +135,7 @@ function guide(state, role) {
 
 export function shell(state, route, content) {
   const w = state.wallet;
-  const flash = state.flash ? `<div class="flash ${esc(state.flash.kind)}" role="status">${esc(state.flash.text)}${state.flash.href ? ` <a href="${esc(state.flash.href)}" target="_blank" rel="noopener">Get Freighter ↗</a>` : ''}<button type="button" class="link" data-act="flash-x" aria-label="Dismiss">×</button></div>` : '';
+  const flash = state.flash ? `<div class="flash ${esc(state.flash.kind)}" role="status">${esc(state.flash.text)}${state.flash.href ? ` <a href="${esc(state.flash.href)}" target="_blank" rel="noopener">${esc(state.flash.hrefText ?? 'Get Freighter')} ↗</a>` : ''}<button type="button" class="link" data-act="flash-x" aria-label="Dismiss">×</button></div>` : '';
   return `
   <div class="wrap">
     <header class="bar">

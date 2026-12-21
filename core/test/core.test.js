@@ -70,3 +70,29 @@ test('NewOrder encodes as a sorted symbol map; no approver is void; a whole call
   const back = TransactionBuilder.fromXDR(tx.toXDR(), TESTNET.passphrase);
   assert.equal(back.toXDR(), tx.toXDR());
 });
+
+test('the four console writes build their calls before asking the wallet', async () => {
+  const { Account, Keypair, rpc } = await import('@stellar/stellar-sdk');
+  const kp = Keypair.random();
+  const seen = [];
+  const server = {
+    getAccount: async (a) => new Account(a, '1'),
+    simulateTransaction: async (tx) => {
+      seen.push(JSON.stringify(tx.operations[0].func));
+      return { error: 'Error(Contract, #21)' };
+    },
+  };
+  const esc = createEscrow({ server, sign: async () => { throw new Error('must not sign a refused call'); } });
+  const a = kp.publicKey();
+  const h = 'ab'.repeat(32);
+  for (const call of [
+    () => esc.acceptOrder(a, 3, 1800000000, a),
+    () => esc.approveInvoice(a, 3, h, '100000000'),
+    () => esc.commitCount(a, 3, h),
+    () => esc.revealCount(a, 3, 10, h),
+  ]) await assert.rejects(call, /#21/);
+  assert.equal(seen.length, 4);
+  assert.match(seen.join(), /accept_order/);
+  assert.match(seen.join(), /reveal_count/);
+  void rpc;
+});

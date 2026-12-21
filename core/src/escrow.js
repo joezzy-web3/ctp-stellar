@@ -72,6 +72,8 @@ export function normalizeOrder(id, o) {
     paid: Boolean(o.paid),
     refunded: Boolean(o.refunded),
     counts_revealed: (o.reveals ?? []).length,
+    recounts: Number(o.recounts ?? 0),
+    commits: (o.commits ?? []).map((c) => ({ signer: c.signer, role: Number(c.role), hash: hex(c.hash) })),
     reveals: (o.reveals ?? []).map((r) => ({ signer: r.signer, role: Number(r.role), qty: Number(r.qty) })),
     invoice: inv
       ? { submitted_by: inv.submitted_by, invoice_hash: hex(inv.invoice_hash), amount: BigInt(inv.amount).toString() }
@@ -156,6 +158,22 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     /** Buyer only (the escrow admin). Locks `amount` from the buyer into the escrow. */
     async createOrder(p, from) {
       return write('create_order', [arg.newOrder(p)], from);
+    },
+    /** Supplier only. Agrees the date and names who counts for the supplier at the gate. */
+    async acceptOrder(supplier, id, invoiceBy, rep) {
+      return write('accept_order', [arg.address(supplier), arg.u64(id), arg.u64(invoiceBy), arg.address(rep)], supplier);
+    },
+    /** Supplier only. Approves this exact invoice (by its sha256) and the amount it agrees to be paid. */
+    async approveInvoice(supplier, id, invoiceHashHex, amount) {
+      return write('approve_invoice', [arg.address(supplier), arg.u64(id), arg.bytes32(invoiceHashHex), arg.i128(amount)], supplier);
+    },
+    /** A counter seals its count: only the hash goes on-chain. */
+    async commitCount(signerAddr, id, sealHex) {
+      return write('commit_count', [arg.address(signerAddr), arg.u64(id), arg.bytes32(sealHex)], signerAddr);
+    },
+    /** A counter unseals: the number and the salt, which must match its seal. */
+    async revealCount(signerAddr, id, qty, saltHex) {
+      return write('reveal_count', [arg.address(signerAddr), arg.u64(id), arg.u64(qty), arg.bytes32(saltHex)], signerAddr);
     },
     async getOrder(id) {
       return normalizeOrder(id, await read('get_order', [arg.u64(id)]));

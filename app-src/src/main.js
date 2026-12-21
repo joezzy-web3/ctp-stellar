@@ -1,10 +1,12 @@
 // The /app console. Reads the escrow straight from Stellar testnet in the browser; signs with
 // Freighter. No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
-import { TESTNET, arg, checksFor, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
+import { TESTNET, arg, checksFor, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
-import { peoplePage, readPeople } from './people.js';
+import { CAST, peoplePage, readPeople } from './people.js';
+import { countsPage, roleOn, sealKey } from './signer.js';
+import { acceptPage, invoicesPage } from './supplier.js';
 import { ROLES, shell } from './shell.js';
 import { store } from './util.js';
 import * as wallet from './wallet.js';
@@ -36,6 +38,10 @@ const state = {
   created: null,
   people: null,
   flash: null,
+  notes: {},
+  inputs: {},
+  busy: null,
+  invCheck: {},
 };
 
 // ---------- routing: #/role/page ----------
@@ -51,13 +57,24 @@ function paint() {
   if (r.role === 'buyer' && r.page === 'new') content = buyerNew(state);
   else if (r.role === 'buyer' && r.page === 'orders') content = dashboard(state, { title: 'Orders', only: 'orders' });
   else if (r.role === 'buyer' && r.page === 'people') content = peoplePage(state);
+  else if (r.role === 'supplier' && r.page === 'accept') content = acceptPage(state);
+  else if (r.role === 'supplier' && r.page === 'invoices') content = invoicesPage(state);
+  else if (r.role === 'signer' && r.page === 'counts') content = countsPage(state);
   else if (r.role === 'agent') content = dashboard(state, { title: 'Agent', only: 'agent' });
   else content = dashboard(state);
   // Keep the caret where it was if a field had focus (repaints happen on clicks and chain reads).
+  const byId = document.activeElement?.dataset?.in ? document.activeElement.id : null;
   const focus = document.activeElement?.dataset?.f || document.activeElement?.dataset?.k ? document.activeElement : null;
   const key = focus ? `${focus.dataset.f ?? ''}|${focus.dataset.line ?? ''}|${focus.dataset.k ?? ''}` : null;
   const caret = focus?.selectionStart;
   root.innerHTML = shell(state, r, content);
+  if (byId) {
+    const el = document.getElementById(byId);
+    if (el) {
+      el.focus();
+      el.setSelectionRange?.(el.value.length, el.value.length);
+    }
+  }
   if (key) {
     const [f, line, k] = key.split('|');
     const el = root.querySelector(f ? `[data-f="${f}"]` : `[data-line="${line}"][data-k="${k}"]`);
@@ -190,6 +207,39 @@ async function signOrder() {
   }
 }
 
+/** Runs one signed call for an order card; the result shows on that card. */
+async function run(key, fn, okText) {
+  state.busy = key;
+  state.notes[key] = null;
+  paint();
+  try {
+    const res = await fn();
+    state.notes[key] = { kind: 'ok', text: okText };
+    state.flash = { kind: 'ok', text: okText, href: `${TESTNET.explorer}/tx/${res.hash}`, hrefText: 'See the transaction' };
+    await load();
+  } catch (e) {
+    const ce = contractError(e);
+    const text = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Freighter. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
+    state.notes[key] = { kind: ce ? 'no' : 'warn', text };
+  } finally {
+    state.busy = null;
+    paint();
+  }
+}
+
+const orderOf = (ev) => state.orders.find((o) => o.id === Number(ev.target.closest('[data-order]').dataset.order));
+
+function randomSalt() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Hex(buf) {
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 function download(name, text) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -265,6 +315,52 @@ root.addEventListener('click', async (ev) => {
       state.selected = Number(ev.target.closest('[data-order]').dataset.order);
       state.created = null;
       return;
+    case 'rep-example': {
+      const o = orderOf(ev);
+      state.inputs[`rep-${o.id}`] = CAST.rep;
+      return paint();
+    }
+    case 'accept': {
+      const o = orderOf(ev);
+      const rep = String(state.inputs[`rep-${o.id}`] ?? '').trim();
+      if (!/^G[A-Z2-7]{55}$/.test(rep)) {
+        state.notes[`accept-${o.id}`] = { kind: 'warn', text: 'Enter your rep’s Stellar address (starts with G).' };
+        return paint();
+      }
+      return run(`accept-${o.id}`, () => signer.acceptOrder(state.wallet.address, o.id, o.invoice_by, rep), `Order #${o.id} accepted. Your rep counts at the gate.`);
+    }
+    case 'approve': {
+      const o = orderOf(ev);
+      return run(`approve-${o.id}`, () => signer.approveInvoice(state.wallet.address, o.id, o.invoice.invoice_hash, o.invoice.amount), `Invoice for order #${o.id} approved.`);
+    }
+    case 'seal': {
+      const o = orderOf(ev);
+      const raw = String(state.inputs[`qty-${o.id}`] ?? '').trim();
+      if (!/^\d+$/.test(raw)) {
+        state.notes[`count-${o.id}`] = { kind: 'warn', text: 'Enter a whole number of units.' };
+        return paint();
+      }
+      const me = state.wallet.address;
+      if (!roleOn(o, me)) return;
+      const salt = randomSalt();
+      const seal = { order: o.id, round: o.recounts, signer: me, qty: Number(raw), salt, escrow: state.escrow };
+      // Save first: if the browser closes after signing, the seal can still be unsealed.
+      store.set(sealKey(state.escrow, o.id, o.recounts, me), seal);
+      return run(`count-${o.id}`, () => signer.commitCount(me, o.id, sealHash(o.id, o.recounts, me, seal.qty, salt)), `Count sealed for order #${o.id}. Nobody can read it.`);
+    }
+    case 'unseal': {
+      const o = orderOf(ev);
+      const me = state.wallet.address;
+      const seal = store.get(sealKey(state.escrow, o.id, o.recounts, me));
+      if (!seal) return;
+      return run(`count-${o.id}`, () => signer.revealCount(me, o.id, seal.qty, seal.salt), `Count unsealed for order #${o.id}.`);
+    }
+    case 'seal-file': {
+      const o = orderOf(ev);
+      const seal = store.get(sealKey(state.escrow, o.id, o.recounts, state.wallet.address));
+      if (seal) download(`seal-order-${o.id}-${state.wallet.address.slice(0, 6)}.json`, JSON.stringify(seal, null, 2));
+      return;
+    }
     case 'new-again':
       state.created = null;
       return paint();
@@ -276,6 +372,10 @@ root.addEventListener('click', async (ev) => {
 root.addEventListener('input', (ev) => {
   const t = ev.target;
   const d = state.draft;
+  if (t.dataset.in) {
+    state.inputs[t.dataset.in] = t.value;
+    return;
+  }
   if (t.dataset.f) d[t.dataset.f] = t.value;
   else if (t.dataset.line != null) d.lines[Number(t.dataset.line)][t.dataset.k] = t.value;
   else return;
@@ -285,6 +385,32 @@ root.addEventListener('input', (ev) => {
     const x = totals(d);
     box.querySelector('b').textContent = String(x.qty);
     box.querySelectorAll('b')[1].textContent = unitsToUsdc(x.amount.toString());
+  }
+});
+
+root.addEventListener('change', async (ev) => {
+  const t = ev.target;
+  const file = t.files?.[0];
+  if (!file) return;
+  if (t.dataset.invFile) {
+    const o = state.orders.find((x) => x.id === Number(t.dataset.invFile));
+    state.invCheck[o.id] = (await sha256Hex(await file.arrayBuffer())) === o.invoice.invoice_hash;
+    return paint();
+  }
+  if (t.dataset.sealFile) {
+    const o = state.orders.find((x) => x.id === Number(t.dataset.sealFile));
+    const me = state.wallet.address;
+    try {
+      const seal = JSON.parse(await file.text());
+      const ok = seal.order === o.id && seal.round === o.recounts && seal.signer === me && /^[0-9a-f]{64}$/.test(seal.salt);
+      const mine = o.commits.find((c) => c.signer === me);
+      if (!ok || !mine || sealHash(o.id, o.recounts, me, seal.qty, seal.salt) !== mine.hash) throw new Error('mismatch');
+      store.set(sealKey(state.escrow, o.id, o.recounts, me), seal);
+      state.notes[`count-${o.id}`] = { kind: 'ok', text: 'Seal loaded. It matches what you sealed on-chain.' };
+    } catch {
+      state.notes[`count-${o.id}`] = { kind: 'warn', text: 'That file isn’t your seal for this order and round.' };
+    }
+    return paint();
   }
 });
 
@@ -300,5 +426,5 @@ paint();
 load();
 wallet.resume().then((w) => w && readWallet(w).then(paint)).catch(() => {});
 setInterval(() => {
-  if (document.visibilityState === 'visible' && !state.signing) load();
+  if (document.visibilityState === 'visible' && !state.signing && !state.busy) load();
 }, 20_000);
