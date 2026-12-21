@@ -53,10 +53,10 @@ export function countsPage(state) {
           <input id="qty-${o.id}" data-in="qty-${o.id}" inputmode="numeric" class="num" placeholder="0" value="${esc(state.inputs[`qty-${o.id}`] ?? '')}">
           <small>Count what’s in front of you, not what the order says.</small>
         </label>
-        <div class="acts end"><button type="button" class="btn pri" data-act="seal" data-order="${o.id}" ${busy ? 'disabled' : ''}>${busy ? 'Waiting for Freighter…' : 'Seal my count'}</button></div>`;
+        <div class="acts end"><button type="button" class="btn pri" data-act="seal" data-order="${o.id}" ${busy ? 'disabled' : ''}>${busy ? 'Waiting for Varial…' : 'Seal my count'}</button></div>`;
       } else if (st.k === 'unseal') {
         body = `<p class="mute">Your sealed count: <b>${esc(saved.qty)}</b>. Both seals are in.</p>
-        <div class="acts end"><button type="button" class="link" data-act="seal-file" data-order="${o.id}">Download my seal</button><button type="button" class="btn pri" data-act="unseal" data-order="${o.id}" ${busy ? 'disabled' : ''}>${busy ? 'Waiting for Freighter…' : 'Unseal'}</button></div>`;
+        <div class="acts end"><button type="button" class="link" data-act="seal-file" data-order="${o.id}">Download my seal</button><button type="button" class="btn pri" data-act="unseal" data-order="${o.id}" ${busy ? 'disabled' : ''}>${busy ? 'Waiting for Varial…' : 'Unseal'}</button></div>`;
       } else if (st.k === 'nosalt') {
         body = `<p class="aside warn">Both seals are in, but this browser doesn’t have your seal. Load the seal file you downloaded.</p>
         <label class="file">Load my seal file <input type="file" data-seal-file="${o.id}"></label>`;

@@ -1,5 +1,5 @@
 // The /app console. Reads the escrow straight from Stellar testnet in the browser; signs with
-// Freighter. No backend and no keys here: the contract decides, the wallet signs.
+// Varial (formerly Freighter). No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
 import { TESTNET, arg, checksFor, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
@@ -200,7 +200,7 @@ async function signOrder() {
     load();
   } catch (e) {
     const ce = contractError(e);
-    state.formError = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Freighter. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
+    state.formError = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Varial. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
   } finally {
     state.signing = false;
     paint();
@@ -219,7 +219,7 @@ async function run(key, fn, okText) {
     await load();
   } catch (e) {
     const ce = contractError(e);
-    const text = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Freighter. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
+    const text = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Varial. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
     state.notes[key] = { kind: ce ? 'no' : 'warn', text };
   } finally {
     state.busy = null;
@@ -274,7 +274,7 @@ root.addEventListener('click', async (ev) => {
         await readWallet(await wallet.connect());
       } catch (e) {
         state.wallet.busy = false;
-        state.flash = e.message === 'NO_FREIGHTER' ? { kind: 'warn', text: 'Freighter isn’t installed in this browser.', href: 'https://www.freighter.app/' } : { kind: 'warn', text: `Freighter: ${e.message}` };
+        state.flash = e.message === 'NO_WALLET' ? { kind: 'warn', text: 'Varial isn’t installed in this browser.', href: 'https://varialwallet.com/' } : { kind: 'warn', text: `Varial: ${e.message}` };
       }
       if (d.step === 3) dryRun();
       return paint();
@@ -425,6 +425,22 @@ window.addEventListener('hashchange', () => {
 paint();
 load();
 wallet.resume().then((w) => w && readWallet(w).then(paint)).catch(() => {});
+
+// Switching account in Varial switches the page: the role card, gates and buttons follow.
+let following = false;
+function followWallet() {
+  if (following) return;
+  following = true;
+  wallet.follow(async (w) => {
+    if (!state.wallet.address) return;
+    state.notes = {};
+    await readWallet(w);
+    state.flash = { kind: 'ok', text: `Switched to ${w.address.slice(0, 4)}…${w.address.slice(-4)}${w.onTestnet ? '' : ' (not on Testnet)'}.` };
+    if (route().page === 'new' && state.draft.step === 3) dryRun();
+    paint();
+  });
+}
+wallet.hasWallet().then((ok) => ok && followWallet());
 setInterval(() => {
   if (document.visibilityState === 'visible' && !state.signing && !state.busy) load();
 }, 20_000);

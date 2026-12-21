@@ -73,9 +73,9 @@ function tabs(role) {
 }
 
 function walletButton(w) {
-  if (w.busy) return '<button type="button" class="btn line" disabled>Opening Freighter…</button>';
+  if (w.busy) return '<button type="button" class="btn line" disabled>Opening Varial…</button>';
   if (!w.address) return '<button type="button" class="btn line" data-act="connect">Connect wallet</button>';
-  return `<button type="button" class="btn line mono" data-act="connect" title="Connected with Freighter">${esc(short(w.address))}</button>`;
+  return `<button type="button" class="btn line mono" data-act="connect" title="Connected with Varial">${esc(short(w.address))}</button>`;
 }
 
 /** Who the connected wallet is on this escrow, in a few words. */
@@ -99,7 +99,7 @@ function roleCard(state, route) {
     who = short(w.address);
     const mine = walletRoles(state);
     const label = w.role ? ROLE[w.role] : null;
-    if (!w.onTestnet) note = '<p class="rc-note warn">Freighter is not on Testnet. Switch it in Freighter’s settings.</p>';
+    if (!w.onTestnet) note = '<p class="rc-note warn">Varial is not on Testnet. Switch it in Varial’s settings.</p>';
     else if (mine.includes(route.role)) note = `<p class="rc-note ok">This wallet is the ${esc(label && route.role === 'signer' ? label.toLowerCase() : r.name.toLowerCase())} here.</p>`;
     else if (['buyer', 'supplier', 'signer'].includes(route.role))
       note = `<p class="rc-note">This wallet isn’t the ${esc(r.name.toLowerCase())} on this escrow${label ? `; it’s a ${esc(label.toLowerCase())}` : ''}. You can look; signing needs the right wallet.</p>`;
@@ -135,7 +135,7 @@ function guide(state, role) {
 
 export function shell(state, route, content) {
   const w = state.wallet;
-  const flash = state.flash ? `<div class="flash ${esc(state.flash.kind)}" role="status">${esc(state.flash.text)}${state.flash.href ? ` <a href="${esc(state.flash.href)}" target="_blank" rel="noopener">${esc(state.flash.hrefText ?? 'Get Freighter')} ↗</a>` : ''}<button type="button" class="link" data-act="flash-x" aria-label="Dismiss">×</button></div>` : '';
+  const flash = state.flash ? `<div class="flash ${esc(state.flash.kind)}" role="status">${esc(state.flash.text)}${state.flash.href ? ` <a href="${esc(state.flash.href)}" target="_blank" rel="noopener">${esc(state.flash.hrefText ?? 'Get Varial')} ↗</a>` : ''}<button type="button" class="link" data-act="flash-x" aria-label="Dismiss">×</button></div>` : '';
   return `
   <div class="wrap">
     <header class="bar">

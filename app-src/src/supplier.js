@@ -19,7 +19,7 @@ function mine(state, list) {
 function gate(state, o) {
   const w = state.wallet;
   if (!w.address) return { ok: false, why: 'Connect the supplier’s wallet to sign.' };
-  if (!w.onTestnet) return { ok: false, why: 'Switch Freighter to Testnet first.' };
+  if (!w.onTestnet) return { ok: false, why: 'Switch Varial to Testnet first.' };
   if (w.address !== o.supplier) return { ok: false, why: `Only the order’s supplier (${short(o.supplier)}) can sign this.` };
   return { ok: true };
 }
@@ -51,7 +51,7 @@ export function acceptPage(state) {
       </label>
       ${note(state, `accept-${o.id}`)}
       ${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
-      <div class="acts end"><button type="button" class="btn pri" data-act="accept" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Freighter…' : 'Accept and name rep'}</button></div>
+      <div class="acts end"><button type="button" class="btn pri" data-act="accept" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Varial…' : 'Accept and name rep'}</button></div>
     </section>`;
     })
     .join('');
@@ -81,7 +81,7 @@ export function invoicesPage(state) {
         : approved
           ? '<p class="dry ok"><span>✓</span>Approved. One of the five checks passes.</p>'
           : `${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
-        <div class="acts end"><button type="button" class="btn pri" data-act="approve" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Freighter…' : `Approve ${unitsToUsdc(inv.amount)} USDC`}</button></div>`;
+        <div class="acts end"><button type="button" class="btn pri" data-act="approve" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Varial…' : `Approve ${unitsToUsdc(inv.amount)} USDC`}</button></div>`;
       return `
     <section class="rsec act">
       <div class="rsec-h"><h2>Order #${o.id}</h2><span class="amt-s">${unitsToUsdc(inv.amount)} ${USDC_ICON}USDC</span></div>
