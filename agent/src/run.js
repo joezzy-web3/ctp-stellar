@@ -12,7 +12,7 @@ import { aiInfo, makeAi } from './ai.js';
 import { createChain } from './chain.js';
 import { loadConfig } from './config.js';
 import { nextStep } from './decide.js';
-import { explainPreview } from './explain.js';
+import { explainPreview } from '@ctp/core';
 import { makeTools } from './tools.js';
 
 const cfg = loadConfig();

@@ -1,0 +1,129 @@
+// The escrow client. Works in Node and in the browser. Reads are simulations (free, nothing
+import { Buffer } from 'buffer';
+// sent). Writes take a `sign` function (transaction XDR in, signed XDR out), so the same
+// code serves the agent's own key, a wallet such as Freighter, or nothing at all (read-only).
+import { Address, BASE_FEE, Contract, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+
+export const TESTNET = {
+  rpcUrl: 'https://soroban-testnet.stellar.org',
+  passphrase: 'Test SDF Network ; September 2015',
+  escrow: 'CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV',
+  usdc: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
+  // Any funded account can be the source of a read-only simulation; this is the listed agent.
+  readAccount: 'GBNUU46I3YBU2APXW7NRUINKG7VED2XOJDD7GUH7XCVY3X6TQADFLOYH',
+  explorer: 'https://stellar.expert/explorer/testnet',
+};
+
+export const arg = {
+  u64: (n) => nativeToScVal(BigInt(n), { type: 'u64' }),
+  i128: (n) => nativeToScVal(BigInt(n), { type: 'i128' }),
+  address: (a) => Address.fromString(a).toScVal(),
+  bytes32: (hex) => {
+    if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error('expected 32 bytes as 64 hex characters');
+    return xdr.ScVal.scvBytes(Buffer.from(hex, 'hex'));
+  },
+};
+
+/** The contract's Option-like slots come back as ['None'] or ['Some', value]. */
+export const slot = (v) => (Array.isArray(v) && v[0] === 'Some' ? v[1] : null);
+const hex = (b) => (b && typeof b !== 'string' ? Buffer.from(b).toString('hex') : b);
+
+/** Turns a decoded Order into plain JSON-friendly values. */
+export function normalizeOrder(id, o) {
+  const inv = slot(o.invoice);
+  const appr = slot(o.supplier_approval);
+  return {
+    id: Number(id),
+    supplier: o.supplier,
+    receiver: o.receiver,
+    approver: o.approver ?? null,
+    agent: o.agent,
+    referee: o.referee,
+    rep: o.rep ?? null,
+    expected_qty: Number(o.expected_qty),
+    amount: BigInt(o.amount).toString(),
+    invoice_by: Number(o.invoice_by),
+    accepted: Boolean(o.accepted),
+    paid: Boolean(o.paid),
+    refunded: Boolean(o.refunded),
+    counts_revealed: (o.reveals ?? []).length,
+    reveals: (o.reveals ?? []).map((r) => ({ signer: r.signer, role: Number(r.role), qty: Number(r.qty) })),
+    invoice: inv
+      ? { submitted_by: inv.submitted_by, invoice_hash: hex(inv.invoice_hash), amount: BigInt(inv.amount).toString() }
+      : null,
+    supplier_approval: appr ? { invoice_hash: hex(appr.invoice_hash), amount: BigInt(appr.amount).toString() } : null,
+  };
+}
+
+export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.passphrase, escrow = TESTNET.escrow, source = TESTNET.readAccount, sign = null, server, pollMs = 1000 } = {}) {
+  const rpcServer = server ?? new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith('http://') });
+  const contract = new Contract(escrow);
+
+  async function build(method, args, from = source) {
+    const account = await rpcServer.getAccount(from);
+    return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: passphrase })
+      .addOperation(contract.call(method, ...args))
+      .setTimeout(60)
+      .build();
+  }
+
+  async function read(method, args = []) {
+    const sim = await rpcServer.simulateTransaction(await build(method, args));
+    if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+    return sim.result ? scValToNative(sim.result.retval) : null;
+  }
+
+  /** Simulates a call as `from` without sending it: what a judge sees for an attack. */
+  async function simulate(method, args, from) {
+    const sim = await rpcServer.simulateTransaction(await build(method, args, from));
+    if (rpc.Api.isSimulationError(sim)) return { ok: false, error: sim.error };
+    return { ok: true, value: sim.result ? scValToNative(sim.result.retval) : null };
+  }
+
+  async function write(method, args, from) {
+    if (!sign) throw new Error('read-only: no signer');
+    const tx = await build(method, args, from);
+    const sim = await rpcServer.simulateTransaction(tx);
+    // A refusal shows up here, before anything is sent or paid for.
+    if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+    const prepared = rpc.assembleTransaction(tx, sim).build();
+    const signedXdr = await sign(prepared.toXDR(), { networkPassphrase: passphrase, address: from });
+    const signed = TransactionBuilder.fromXDR(signedXdr, passphrase);
+    const sent = await rpcServer.sendTransaction(signed);
+    if (sent.status === 'ERROR') throw new Error(`send failed: ${JSON.stringify(sent.errorResult ?? sent)}`);
+    for (let i = 0; i < 60; i++) {
+      const got = await rpcServer.getTransaction(sent.hash);
+      if (got.status === 'SUCCESS') return { hash: sent.hash, value: got.returnValue ? scValToNative(got.returnValue) : null };
+      if (got.status === 'FAILED') throw new Error(`transaction ${sent.hash} failed on-chain`);
+      await new Promise((r) => setTimeout(r, pollMs));
+    }
+    throw new Error(`transaction ${sent.hash} not confirmed yet; check it before trying again`);
+  }
+
+  return {
+    escrow,
+    server: rpcServer,
+    read,
+    simulate,
+    write,
+    async config() {
+      const c = await read('config');
+      return { ...c, hold_secs: Number(c.hold_secs), next_order_id: Number(c.next_order_id) };
+    },
+    async isAgent(a) {
+      return Boolean(await read('is_agent', [arg.address(a)]));
+    },
+    async getOrder(id) {
+      return normalizeOrder(id, await read('get_order', [arg.u64(id)]));
+    },
+    async preview(id) {
+      const p = await read('preview_payment', [arg.u64(id)]);
+      return { verdict: Number(p.verdict), codes: (p.codes ?? []).map(Number), paid: p.paid, refunded: p.refunded };
+    },
+    async orders() {
+      const { next_order_id: next } = await this.config();
+      const ids = Array.from({ length: next - 1 }, (_, i) => i + 1);
+      return Promise.all(ids.map((id) => this.getOrder(id)));
+    },
+  };
+}

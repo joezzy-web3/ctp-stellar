@@ -52,3 +52,29 @@ export function contractError(err) {
   const name = ERRORS[n] ?? `Error${n}`;
   return { code: n, name, words: ERROR_WORDS[name] ?? name };
 }
+
+/** The five checks the contract runs, in order, and which hold codes belong to each. */
+export const CHECKS = [
+  { key: 'invoice', name: 'Invoice', codes: [1] },
+  { key: 'count', name: 'Blind count', codes: [2, 3, 7] },
+  { key: 'approval', name: 'Supplier approval', codes: [5] },
+  { key: 'amount', name: 'Amount', codes: [4] },
+  { key: 'hold', name: 'Payout hold', codes: [6] },
+];
+
+/** Which of the five checks pass, from an order and its preview. A paid order passed them all. */
+export function checksFor(order, preview) {
+  if (order.paid) return CHECKS.map((c) => ({ ...c, ok: true }));
+  const failing = new Set(preview?.codes ?? []);
+  return CHECKS.map((c) => ({ ...c, ok: !c.codes.some((x) => failing.has(x)) }));
+}
+
+/** One word for where an order stands. */
+export function statusOf(order, preview) {
+  if (order.paid) return 'Paid';
+  if (order.refunded) return 'Refunded';
+  if (!order.accepted) return 'Proposed';
+  if (preview?.verdict === 1) return 'Ready to pay';
+  if (!order.invoice) return order.counts_revealed >= 2 ? 'Needs invoice' : 'Accepted';
+  return 'Held';
+}

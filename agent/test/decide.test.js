@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextStep } from '../src/decide.js';
-import { contractError, explainPreview } from '../src/explain.js';
+import { contractError, explainPreview } from '@ctp/core';
 import { parseEnv } from '../src/config.js';
 
 const me = 'GME';

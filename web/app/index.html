@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clear to Pay · Console</title>
+<meta name="description" content="The Clear to Pay console: live orders, the five checks and the agent, read straight from the Stellar testnet escrow.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 24'%3E%3Cpolygon points='0,0 32,0 27.5,7.2 32,13.2 25,17.3 29.4,24 0,24' fill='%23E3B23C'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+:root{--cobalt:#16289A;--navy:#10264A;--gold:#E3B23C;--gold-hi:#F3CF6E;--ink:#121A2B;--mute:#5E6878;--line:#E1E4E9;--bg:#EEF0F5;--card:#FEFEFD;--ok:#146B46;--ok-bg:#DFF2E8;--hold:#8F5208;--hold-bg:#FBEBD2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+#root{display:flex;flex-wrap:wrap;min-height:100vh}
+.mono{font-family:'Geist Mono',ui-monospace,monospace;font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.flag{display:inline-block;width:22px;height:17px;background:var(--gold);clip-path:polygon(0 0,100% 0,86% 30%,100% 55%,78% 72%,92% 100%,0 100%)}
+.tok{width:1em;height:1em;vertical-align:-.12em;margin-right:4px}
+.side{flex:1 1 220px;max-width:250px;padding:20px 14px;display:flex;flex-direction:column;gap:4px;background:#F8F9FB;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 12px 22px;text-decoration:none;font-weight:600;font-size:17px;color:var(--navy)}
+.side nav{display:flex;flex-direction:column;gap:2px}
+.side nav a,.side nav span{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:10px;text-decoration:none;font-weight:500;color:#3B4A63}
+.side nav a.on{background:var(--cobalt);color:#fff}
+.side nav .soon{color:#9AA3B1;cursor:default}
+.side nav .soon::after{content:'soon';margin-left:auto;font:12px 'Geist Mono',monospace;color:#9AA3B1}
+.escrow{margin-top:auto;padding:12px;border-radius:12px;background:#E9EBF2;font-size:13px;color:#3B4A63;text-decoration:none;line-height:1.6}
+main{flex:999 1 640px;min-width:0;padding:26px 30px 40px;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.top h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em}
+.top-r{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.live{display:inline-flex;align-items:center;gap:8px;font:13px 'Geist Mono',monospace;color:var(--mute)}
+.live i{width:8px;height:8px;border-radius:50%;background:#1E8E5E}
+.live.err{color:#B42318}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:10px;font:500 14px Geist,sans-serif;cursor:pointer;text-decoration:none;border:1px solid transparent}
+.btn.line{background:var(--card);border-color:var(--line);color:var(--navy)}
+.btn.line:hover{border-color:#C9CED6}
+.btn.ghost{background:#F1F3F8;color:#7D8798;cursor:not-allowed}
+.btn:focus-visible,.row:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:2px}
+.kpi .k{font-size:13px;color:var(--mute)}
+.kpi b{font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .k2{font-size:13px;color:var(--mute)}.kpi .k2.hold{color:var(--hold)}
+.kpi.hero{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+.kpi.hero .k,.kpi.hero .k2{color:#C9D2FF}
+.kpi.hero b{font-size:38px}.kpi.hero small{font-size:15px;font-weight:500;color:var(--gold-hi)}
+.grid{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.col{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.side-col{flex:1 1 300px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card.empty{color:var(--mute)}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.hint{font-size:12.5px;color:var(--mute)}
+.book{padding:0;overflow-x:auto}.book .card-h{padding:16px 16px 4px}
+.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:56px minmax(150px,1.4fr) 90px 130px minmax(120px,1fr);align-items:center;gap:12px;width:100%;min-width:600px;min-height:54px;padding:0 16px;border-top:1px solid #EDEFF3;cursor:pointer}
+.row:hover{background:#F7F8FB}.row.sel{background:#FFF8E6}
+.row.head{min-height:36px;font-size:12px;color:var(--mute);background:#F6F7F9;cursor:default}
+.pips{display:flex;gap:5px}.pips i{width:18px;height:8px;border-radius:2px;background:#D9DDE3}
+.pips i.on{background:var(--gold)}.pips i.done{background:#1E8E5E}
+.st{justify-self:start;font-size:13px;font-weight:500;padding:3px 10px;border-radius:6px}
+.st.ok{background:var(--ok-bg);color:var(--ok)}.st.hold{background:var(--hold-bg);color:var(--hold)}.st.muted{background:#E9EBF0;color:#3B4A63}
+.gauge{display:block;width:100%;max-width:240px;margin:4px auto 0}
+.checks{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
+.checks li{display:flex;gap:10px;align-items:center}
+.checks li span{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600}
+.checks li.ok span{background:var(--ok-bg);color:var(--ok)}.checks li.no span{background:#F1F3F7;color:#9AA3B1}
+.checks li.no{color:var(--mute)}
+.why{margin:12px 0 0;font-size:14px;color:#3B4A63}
+.agent{display:flex;flex-direction:column;gap:12px}
+.agent-h{display:flex;align-items:center;gap:12px}
+.agent-h .mark{width:40px;height:40px;border-radius:11px;background:var(--navy);display:grid;place-items:center}
+.agent-h .mark .flag{width:18px;height:14px}
+.agent-h b{display:block;font-size:16px}.agent-h span{font-size:13px;color:var(--mute)}
+.bubble{margin:0;font-size:15px;line-height:1.5;background:#F4F6FA;border-radius:12px;padding:12px 14px}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #EDEFF3;font-size:14px}
+.feed li a{color:var(--cobalt);text-decoration:none}
+.feed .t{color:var(--mute)}
+@media (max-width:640px){.row{grid-template-columns:40px 64px 1fr 96px;min-width:0;gap:8px;padding:0 12px}.row>span:nth-child(2){display:none}.kpis{grid-template-columns:1fr 1fr 1fr}.kpi.hero{grid-column:1/-1}.kpi b{font-size:22px}.feed li{grid-template-columns:1fr auto}.feed .t{grid-column:1/-1}.book .hint{display:none}}
+@media (max-width:860px){.side{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;align-items:center}.side nav{flex-direction:row;flex-wrap:wrap}.side nav .soon{display:none}.escrow{margin:0 0 0 auto}.kpis{grid-template-columns:1fr 1fr}.kpi.hero{grid-column:1/-1}main{padding:20px 16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root" aria-live="polite"></div>
+<noscript><p style="padding:24px">The console reads the Stellar testnet in your browser, so it needs JavaScript.</p></noscript>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

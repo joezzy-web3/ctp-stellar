@@ -1,0 +1,21 @@
+{
+  "name": "ctp-stellar-app-src",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Source of the /app console. Builds into web/app/app.js, which is committed, so Vercel serves web/ as plain static files.",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --platform=browser --target=es2020 --minify --define:global=globalThis --log-level=warning --outfile=../web/app/app.js",
+    "watch": "npm run build -- --watch",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@ctp/core": "file:../core",
+    "@stellar/stellar-sdk": "17.5.0",
+    "buffer": "6.0.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}

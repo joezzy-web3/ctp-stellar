@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { contractError, explainPreview } from './explain.js';
+import { contractError, explainPreview } from '@ctp/core';
 import { findInvoiceFor, listInvoices, parseInvoice, readInvoice, unitsToUsdc, usdcToUnits } from './invoice.js';
 
 const usdc = (u) => `${unitsToUsdc(u)} USDC`;
