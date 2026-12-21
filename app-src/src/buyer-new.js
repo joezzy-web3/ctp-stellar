@@ -2,6 +2,7 @@
 import { StrKey } from '@stellar/stellar-sdk';
 import { contractError, unitsToUsdc, usdcToUnits } from '@ctp/core';
 import { CAST } from './people.js';
+import { ICONS } from './icons.js';
 import { USDC_ICON, esc, short, store } from './util.js';
 
 const KEY = 'ctp.stellar.draft.v1';
@@ -170,43 +171,76 @@ function stepPeople(d) {
 }
 
 function dryRun(review) {
-  if (!review || review.state === 'checking') return '<p class="dry">Asking the contract to dry-run this order…</p>';
-  if (review.state === 'ok') return '<p class="dry ok"><span>✓</span>Dry run passed. The contract would open this order.</p>';
-  if (review.state === 'net') return `<p class="dry warn"><span>!</span>Couldn’t reach Stellar for the dry run. ${esc(review.text)}</p>`;
+  if (!review || review.state === 'checking') return '<p class="dry">Asking the contract to dry-run it…</p>';
+  if (review.state === 'ok') return '<p class="dry ok"><span>✓</span>Dry run passed. The contract would open it.</p>';
+  if (review.state === 'net') return '<p class="dry warn"><span>!</span>Couldn’t reach Stellar for the dry run.</p>';
   const e = review.error;
-  return `<p class="dry no"><span>×</span>The contract would refuse this: ${esc(e?.words ?? review.text)}${e?.code ? ` <span class="mono">#${e.code}</span>` : ''}</p>`;
+  return `<p class="dry no"><span>×</span>The contract would refuse: ${esc(e?.words ?? review.text)}${e?.code ? ` <span class="mono">#${e.code}</span>` : ''}</p>`;
 }
+
+export const niceDate = (date) => {
+  const [y, m, d] = String(date).split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+const sec = (title, step, body) => `
+  <section class="rsec">
+    <div class="rsec-h"><h2>${esc(title)}</h2><button type="button" class="link edit" data-act="goto" data-step="${step}">${ICONS.edit}Edit</button></div>
+    ${body}
+  </section>`;
+
+const who = (label, a, extra = '') => `<li><span>${esc(label)}</span><b class="mono">${a ? esc(short(a.trim())) : 'none'}</b>${extra}</li>`;
 
 function stepReview(d, state) {
   const t = totals(d);
-  const rows = [
-    ['Supplier', short(d.supplier.trim())],
-    ['Lines', d.lines.map((l) => `${l.item} × ${l.qty}`).join(', ')],
-    ['Units to count', String(t.qty)],
-    ['Deliver and invoice by', d.date],
-    ['Receiver', short(d.receiver.trim())],
-    ['Approver', d.approver.trim() ? short(d.approver.trim()) : 'none'],
-    ['Referee', short(d.referee.trim())],
-    ['Agent', short(d.agent.trim())],
-  ];
+  const total = unitsToUsdc(t.amount.toString());
+  const lines = d.lines
+    .map((l) => {
+      let sub = '';
+      try {
+        sub = unitsToUsdc((BigInt(l.qty) * BigInt(usdcToUnits(l.price))).toString());
+      } catch {
+        /* checked earlier */
+      }
+      return `<li><span>${esc(l.item)} × ${esc(l.qty)}</span><b class="num">${sub} USDC</b></li>`;
+    })
+    .join('');
   const w = state.wallet;
   const isBuyer = w.address && w.address === state.admin;
   let gate = '';
-  if (!w.address) gate = '<p class="aside">Connect the buyer’s Freighter wallet to sign.</p>';
-  else if (!w.onTestnet) gate = '<p class="aside warn">Switch Freighter to Testnet first.</p>';
-  else if (!isBuyer) gate = `<p class="aside warn">Only the buyer’s wallet (${esc(short(state.admin))}) can lock money in this escrow. Judges: try Judge mode.</p>`;
+  if (!w.address) gate = 'Connect the buyer’s Freighter wallet to sign.';
+  else if (!w.onTestnet) gate = 'Switch Freighter to Testnet first.';
+  else if (!isBuyer) gate = `Only the buyer’s wallet (${short(state.admin)}) can lock money here. Judges: try Judge mode.`;
   const canSign = isBuyer && w.onTestnet && state.review?.state === 'ok' && !state.signing;
+  const next = state.nextId ? `Order <b>#${state.nextId}</b> locks in escrow` : 'This order locks in escrow';
+  const signBtn = !w.address
+    ? '<button type="button" class="btn gold" data-act="connect">Connect wallet</button>'
+    : `<button type="button" class="btn gold" data-act="sign" ${canSign ? '' : 'disabled'}>${state.signing ? 'Waiting for Freighter…' : 'Sign and lock'}</button>`;
   return `
-    <div class="sum">
-      <div class="lock"><span>Locks in escrow</span><b>${unitsToUsdc(t.amount.toString())} <small>${USDC_ICON}USDC</small></b></div>
-      <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="${k === 'Lines' || k === 'Deliver and invoice by' || k === 'Units to count' ? '' : 'mono'}">${esc(v)}</dd></div>`).join('')}</dl>
+  <div class="review">
+    <div class="rcol">
+      ${sec('Supplier', 0, `<p class="mono big">${esc(short(d.supplier.trim()))}</p><p class="mute">Registered on this escrow</p>`)}
+      ${sec('Order lines', 1, `<ul class="rl">${lines}</ul><p class="mute">Deliver to ${esc(d.deliverTo || '—')}</p><p>Latest date for delivery and invoice: <b>${esc(niceDate(d.date))}</b></p>`)}
+      ${sec('Who counts', 2, `<ul class="rw">${who('Receiver', d.receiver)}${who('Approver', d.approver)}${who('Referee', d.referee)}${who('Agent', d.agent, '<em>submits the invoice</em>')}</ul>`)}
     </div>
-    ${dryRun(state.review)}
-    ${gate}
-    <div class="acts end">
-      <button type="button" class="link" data-act="back">Back</button>
-      <button type="button" class="btn pri" data-act="sign" ${canSign ? '' : 'disabled'}>${state.signing ? 'Waiting for Freighter…' : 'Sign and lock'}</button>
-    </div>`;
+    <aside class="lockp">
+      <p class="lk">${next}</p>
+      <p class="amt">${total} <small>${USDC_ICON}USDC</small></p>
+      <p class="lx">Paid to the supplier only when both counts match, the supplier approves this amount and its payout hold has passed.</p>
+      ${dryRun(state.review)}
+      ${gate ? `<p class="gate">${esc(gate)}</p>` : ''}
+      ${signBtn}
+      <button type="button" class="btn ghostl" data-act="po-draft">${ICONS.download}Download purchase order</button>
+      <details class="wsign"><summary>What your wallet will sign</summary>
+        <ul>
+          <li>One call: <span class="mono">create_order</span> on escrow <span class="mono">${esc(short(state.escrow))}</span></li>
+          <li>Moves ${total} USDC from the buyer to the escrow</li>
+          <li>Stellar testnet, network fee under 0.01 XLM</li>
+        </ul>
+      </details>
+    </aside>
+  </div>
+  <div class="acts"><button type="button" class="link" data-act="back">Back</button></div>`;
 }
 
 function done(state) {

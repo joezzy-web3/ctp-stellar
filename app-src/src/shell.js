@@ -1,12 +1,13 @@
 // The frame around every page: role tabs, the testnet banner, the role's guide, the role card.
 import { ROLE } from '@ctp/core';
+import { ICONS } from './icons.js';
 import { esc, short } from './util.js';
 
 export const ROLES = {
   buyer: {
     name: 'Buyer',
     line: 'Orders and the money. Only the buyer’s wallet signs here.',
-    nav: [['', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['people', 'People']],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['new', 'New order', 0, 'plus'], ['orders', 'Orders', 0, 'list'], ['people', 'People', 0, 'person']],
     guide: [
       ['Create an order', 'Supplier, lines, who counts. Your wallet stays shut until Review.'],
       ['Sign once', 'The total locks in the escrow.'],
@@ -16,7 +17,7 @@ export const ROLES = {
   signer: {
     name: 'Delivery signer',
     line: 'Count what arrived. Your number stays sealed until both are in.',
-    nav: [['', 'Dashboard'], ['counts', 'My counts', true]],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['counts', 'My counts', true, 'count']],
     guide: [
       ['Count', 'Seal your number. Nobody can read it.'],
       ['Unseal', 'Once both seals are in.'],
@@ -26,7 +27,7 @@ export const ROLES = {
   supplier: {
     name: 'Supplier',
     line: 'Accept orders, name your rep, approve your invoice.',
-    nav: [['', 'Dashboard'], ['accept', 'To accept', true], ['invoices', 'Invoices', true]],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['accept', 'To accept', true, 'inbox'], ['invoices', 'Invoices', true, 'file']],
     guide: [
       ['Accept', 'Agree the date and name who counts for you.'],
       ['Deliver', 'The agent submits your invoice.'],
@@ -36,7 +37,7 @@ export const ROLES = {
   agent: {
     name: 'Agent',
     line: 'Submits invoices and asks to pay. It can’t overrule a check.',
-    nav: [['', 'Agent']],
+    nav: [['', 'Agent', 0, 'agent']],
     guide: [
       ['Reads', 'Orders and invoice files, on its own.'],
       ['Asks', 'Submits the invoice, then asks to pay.'],
@@ -46,7 +47,7 @@ export const ROLES = {
   referee: {
     name: 'Referee',
     line: 'Rules only when the counts disagree.',
-    nav: [['', 'Dashboard'], ['disputes', 'Disputes', true]],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['disputes', 'Disputes', true, 'scale']],
     guide: [
       ['Mismatch', 'The counts disagree, so the order holds.'],
       ['Recount', 'One recount first.'],
@@ -56,7 +57,7 @@ export const ROLES = {
   judge: {
     name: 'Judge mode',
     line: 'Try to fool the agent. Real contract checks; nothing is sent.',
-    nav: [['', 'Dashboard'], ['attacks', 'Attacks', true]],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['attacks', 'Attacks', true, 'shield']],
     guide: [
       ['Pick an attack', 'Double invoice, wrong amount, skip a count.'],
       ['Run it', 'The real contract answers, as a simulation.'],
@@ -104,10 +105,11 @@ function roleCard(state, route) {
       note = `<p class="rc-note">This wallet isn’t the ${esc(r.name.toLowerCase())} on this escrow${label ? `; it’s a ${esc(label.toLowerCase())}` : ''}. You can look; signing needs the right wallet.</p>`;
   }
   const nav = r.nav
-    .map(([page, label, soon]) => {
-      if (soon) return `<span class="soon">${esc(label)}</span>`;
+    .map(([page, label, soon, icon]) => {
+      const ic = ICONS[icon] ?? '';
+      if (soon) return `<span class="soon">${ic}${esc(label)}</span>`;
       const on = (route.page || '') === page;
-      return `<a href="#/${route.role}${page ? '/' + page : ''}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+      return `<a href="#/${route.role}${page ? '/' + page : ''}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${ic}${esc(label)}</a>`;
     })
     .join('');
   return `

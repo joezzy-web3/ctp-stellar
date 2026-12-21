@@ -83,7 +83,9 @@ async function load() {
         return { ...o, preview, checks: checksFor(o, preview), status: statusOf(o, preview) };
       }),
     );
-    state.admin ??= (await reader.config()).admin;
+    const cfg = await reader.config();
+    state.admin = cfg.admin;
+    state.nextId = cfg.next_order_id;
     state.agentListed = await reader.isAgent(state.agent).catch(() => false);
     state.events = await recentEvents(reader.server, TESTNET.escrow).catch(() => []);
     state.error = null;
@@ -253,6 +255,8 @@ root.addEventListener('click', async (ev) => {
       return paint();
     case 'sign':
       return signOrder();
+    case 'po-draft':
+      return download(`purchase-order-${state.nextId ?? 'draft'}.txt`, purchaseOrder(d, state.nextId ?? '(set on signing)', 'not yet signed', state.escrow));
     case 'po': {
       const c = state.created;
       return download(`purchase-order-${c.id}.txt`, purchaseOrder(c.draft, c.id, c.tx, state.escrow));
