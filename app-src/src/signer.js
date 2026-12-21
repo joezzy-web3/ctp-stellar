@@ -65,7 +65,7 @@ export function countsPage(state) {
       } else body = `<p class="dry ok"><span>✓</span>${esc(st.text)}</p>`;
       return `
     <section class="rsec act" id="order-${o.id}">
-      <div class="rsec-h"><h2>Order #${o.id}</h2><span class="tag">${esc(ROLE[role])}</span></div>
+      <div class="rsec-h"><h2>Order #${o.id}${o.title ? ` <span class="h2t">${esc(o.title)}</span>` : ''}</h2><span class="tag">${esc(ROLE[role])}</span></div>
       ${body}
       ${noteHtml}
     </section>`;

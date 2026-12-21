@@ -1,6 +1,6 @@
 // New order, in four steps. Nothing touches the wallet until Review. The draft saves itself.
 import { StrKey } from '@stellar/stellar-sdk';
-import { contractError, unitsToUsdc, usdcToUnits } from '@ctp/core';
+import { MAX_TITLE_BYTES, contractError, titleBytes, unitsToUsdc, usdcToUnits } from '@ctp/core';
 import { CAST } from './people.js';
 import { ICONS } from './icons.js';
 import { USDC_ICON, esc, short, store } from './util.js';
@@ -14,7 +14,7 @@ const inDays = (n) => {
 };
 
 export function blankDraft() {
-  return { step: 0, supplier: '', lines: [{ item: '', qty: '', price: '' }], deliverTo: '', date: inDays(7), notes: '', receiver: '', approver: '', referee: '', agent: CAST.agent };
+  return { step: 0, title: '', titleEdited: false, supplier: '', lines: [{ item: '', qty: '', price: '' }], deliverTo: '', date: inDays(7), notes: '', receiver: '', approver: '', referee: '', agent: CAST.agent };
 }
 
 export const loadDraft = () => ({ ...blankDraft(), ...store.get(KEY, {}) });
@@ -26,10 +26,33 @@ export function example(d, step) {
   if (step === 0) d.supplier = CAST.supplier;
   if (step === 1) {
     d.lines = [{ item: 'Rice, 50 kg bag', qty: '10', price: '1.00' }];
+    d.titleEdited = false;
     d.deliverTo = 'Apapa warehouse, Lagos';
   }
   if (step === 2) Object.assign(d, { receiver: CAST.receiver, approver: CAST.approver, referee: CAST.referee, agent: CAST.agent });
 }
+
+/** Cuts text to at most `max` UTF-8 bytes, ending in "…" when cut, never splitting a character. */
+export const clip = (t, max) => {
+  if (titleBytes(t) <= max) return t;
+  let out = '';
+  for (const ch of t) {
+    if (titleBytes(`${out}${ch}…`) > max) break;
+    out += ch;
+  }
+  return `${out.replace(/[\s,]+$/, '')}…`;
+};
+
+/** A title made from the lines ("Rice, 50 kg bag x10, Beans x4"), unless the buyer wrote one. */
+export const autoTitle = (d) =>
+  clip(
+    d.lines
+      .filter((l) => String(l.item).trim())
+      .map((l) => `${String(l.item).trim()}${String(l.qty).trim() ? ` x${String(l.qty).trim()}` : ''}`)
+      .join(', '),
+    MAX_TITLE_BYTES,
+  );
+export const titleOf = (d) => (d.titleEdited ? String(d.title ?? '').trim() : autoTitle(d));
 
 /** Totals in token units, exact. Bad lines count as zero here; validation names them. */
 export function totals(d) {
@@ -66,6 +89,9 @@ export function checkStep(d, step, admin) {
     const ok = d.lines.length && d.lines.every((l) => String(l.item).trim() && /^[1-9]\d*$/.test(String(l.qty).trim()) && (() => { try { return BigInt(usdcToUnits(l.price)) > 0n; } catch { return false; } })());
     if (!ok) return 'Each line needs an item, a whole quantity and a USDC price above zero.';
     if (!d.date || deadline(d.date) * 1000 < Date.now()) return 'Pick a date from today on.';
+    const tb = titleBytes(titleOf(d));
+    if (tb === 0) return 'Give the order a title: what it’s for.';
+    if (tb > MAX_TITLE_BYTES) return `Keep the title to ${MAX_TITLE_BYTES} bytes (it’s ${tb}).`;
   }
   if (step === 2) {
     if (!isG(d.receiver)) return 'The receiver is required: whoever pays never confirms their own delivery.';
@@ -84,6 +110,7 @@ export function checkStep(d, step, admin) {
 export function toNewOrder(d) {
   const t = totals(d);
   return {
+    title: titleOf(d),
     supplier: d.supplier.trim(),
     expected_qty: Number(t.qty),
     amount: t.amount.toString(),
@@ -102,6 +129,7 @@ export function purchaseOrder(d, id, tx, escrow) {
   return [
     'PURCHASE ORDER',
     `PO #${id}`,
+    `Title: ${titleOf(d)}`,
     '',
     `Escrow (Stellar testnet): ${escrow}`,
     `Supplier: ${d.supplier}`,
@@ -156,6 +184,7 @@ function stepLines(d) {
     ${rows}
     <button type="button" class="btn line sm" data-act="add-line">+ Add a line</button>
     ${totalsLine(d)}
+    ${field('title', 'Order title', titleOf(d), { mono: false, ph: 'What the order is for', hint: `Everyone named on the order sees it; the counters still never see the quantity. Up to ${MAX_TITLE_BYTES} bytes.` })}
     ${field('deliverTo', 'Deliver to', d.deliverTo, { mono: false, ph: 'Address or site' })}
     ${field('date', 'Latest date for delivery and invoice', d.date, { mono: false, type: 'date', hint: 'The supplier agrees to it when accepting. If the order isn’t ready by then, you can take the money back.' })}
     ${field('notes', 'Notes for the supplier (optional)', d.notes, { mono: false })}`;
@@ -220,7 +249,7 @@ function stepReview(d, state) {
   <div class="review">
     <div class="rcol">
       ${sec('Supplier', 0, `<p class="mono big">${esc(short(d.supplier.trim()))}</p><p class="mute">Registered on this escrow</p>`)}
-      ${sec('Order lines', 1, `<ul class="rl">${lines}</ul><p class="mute">Deliver to ${esc(d.deliverTo || '—')}</p><p>Latest date for delivery and invoice: <b>${esc(niceDate(d.date))}</b></p>`)}
+      ${sec('Order lines', 1, `<p class="rtitle">${esc(titleOf(d))}</p><ul class="rl">${lines}</ul><p class="mute">Deliver to ${esc(d.deliverTo || '—')}</p><p>Latest date for delivery and invoice: <b>${esc(niceDate(d.date))}</b></p>`)}
       ${sec('Who counts', 2, `<ul class="rw">${who('Receiver', d.receiver)}${who('Approver', d.approver)}${who('Referee', d.referee)}${who('Agent', d.agent, '<em>submits the invoice</em>')}</ul>`)}
     </div>
     <aside class="lockp">

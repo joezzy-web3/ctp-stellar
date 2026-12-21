@@ -47,7 +47,7 @@ function book(orders, selected) {
       (o) => `
     <button type="button" class="row${o.id === selected ? ' sel' : ''}" data-order="${o.id}" title="${esc(nextStep(o)?.label ? `Next: ${nextStep(o).label}` : 'See its checks')}">
       <span class="mono">#${o.id}</span>
-      <span>Supplier ${esc(short(o.supplier))}</span>
+      <span class="otitle">${o.title ? esc(o.title) : `Supplier ${esc(short(o.supplier))}`}</span>
       <span class="num">${usdc(o.amount)}</span>
       ${pips(o)}
       <span class="st ${STATUS_STYLE[o.status] ?? 'muted'}">${esc(o.status)}</span>
@@ -57,7 +57,7 @@ function book(orders, selected) {
   return `
   <div class="card book">
     <div class="card-h"><b>Order book</b><span class="hint">Click an order to go to its next step</span></div>
-    <div class="row head"><span>#</span><span>Supplier</span><span>USDC</span><span>Checks</span><span>Status</span></div>
+    <div class="row head"><span>#</span><span>Order</span><span>USDC</span><span>Checks</span><span>Status</span></div>
     ${rows}
   </div>`;
 }
@@ -85,6 +85,7 @@ function detail(o) {
   return `
   <div class="card">
     <div class="card-h"><b>Order #${o.id}</b><span class="hint">${passed} of 5 checks</span></div>
+    ${o.title ? `<p class="dtitle">${esc(o.title)}</p>` : ''}
     <svg viewBox="0 0 200 112" class="gauge" role="img" aria-label="${passed} of 5 checks pass">
       ${o.checks.map((c, i) => arc(i, c.ok, color)).join('')}
       <text x="100" y="98" text-anchor="middle" font-size="24" font-weight="600" fill="#10264A">${o.paid ? 'Paid' : passed === 5 ? 'Ready' : 'Held'}</text>

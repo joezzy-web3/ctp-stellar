@@ -30,6 +30,7 @@ export const arg = {
  */
 arg.newOrder = (p) => {
   const fields = {
+    title: xdr.ScVal.scvString(String(p.title ?? '')),
     agent: arg.address(p.agent),
     amount: arg.i128(p.amount),
     approver: p.approver ? arg.address(p.approver) : xdr.ScVal.scvVoid(),
@@ -45,6 +46,10 @@ arg.newOrder = (p) => {
       .map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: fields[k] })),
   );
 };
+
+/** The contract refuses an empty title or one over this many bytes (UTF-8). */
+export const MAX_TITLE_BYTES = 64;
+export const titleBytes = (t) => new TextEncoder().encode(String(t ?? '')).length;
 
 /** Role numbers as the contract stores them. */
 export const ROLE = { 1: 'Receiver', 2: 'Approver', 3: 'Supplier rep' };
@@ -71,6 +76,7 @@ export function normalizeOrder(id, o) {
     accepted: Boolean(o.accepted),
     paid: Boolean(o.paid),
     refunded: Boolean(o.refunded),
+    title: o.title != null ? String(o.title) : '',
     counts_revealed: (o.reveals ?? []).length,
     recounts: Number(o.recounts ?? 0),
     commits: (o.commits ?? []).map((c) => ({ signer: c.signer, role: Number(c.role), hash: hex(c.hash) })),

@@ -57,9 +57,9 @@ test('NewOrder encodes as a sorted symbol map; no approver is void; a whole call
   const { arg } = await import('../src/index.js');
   const { Contract, TransactionBuilder, Account } = await import('@stellar/stellar-sdk');
   const a = 'GD4ZH3A774JP4BF35GA5PLJEW5JCSLSNQ3O5M7SWFA77REQ7MT3M3DAS';
-  const base = { supplier: a, receiver: a, referee: a, agent: a, amount: '100000000', expected_qty: 10, invoice_by: 1800000000 };
+  const base = { title: 'Rice, 50 kg bag x10', supplier: a, receiver: a, referee: a, agent: a, amount: '100000000', expected_qty: 10, invoice_by: 1800000000 };
   const j = JSON.parse(JSON.stringify(arg.newOrder({ ...base, approver: null })));
-  assert.deepEqual(j.map.map((e) => e.key.symbol), ['agent', 'amount', 'approver', 'expected_qty', 'invoice_by', 'receiver', 'referee', 'supplier']);
+  assert.deepEqual(j.map.map((e) => e.key.symbol), ['agent', 'amount', 'approver', 'expected_qty', 'invoice_by', 'receiver', 'referee', 'supplier', 'title']);
   assert.equal(j.map[2].val, 'void');
   const k = JSON.parse(JSON.stringify(arg.newOrder({ ...base, approver: a })));
   assert.equal(k.map[2].val.address, a);
@@ -119,4 +119,12 @@ test('recent events: clamps to the node window, pages through empty slices, keep
   assert.equal(out.next, 'c3');
   const again = await recentEvents(server, TESTNET.escrow, { from: out.next });
   assert.deepEqual(again.events, []);
+});
+
+test('titles: the byte limit matches the contract, counting UTF-8 bytes', async () => {
+  const { MAX_TITLE_BYTES, titleBytes, contractError } = await import('../src/index.js');
+  assert.equal(MAX_TITLE_BYTES, 64);
+  assert.equal(titleBytes('Rice x10'), 8);
+  assert.equal(titleBytes('Garri ₦'), 9);
+  assert.match(contractError('Error(Contract, #43)').words, /title/);
 });

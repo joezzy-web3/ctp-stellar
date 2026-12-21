@@ -100,6 +100,7 @@ impl T {
     }
     fn new_order(&self, approver: Option<Address>) -> NewOrder {
         NewOrder {
+            title: String::from_str(&self.env, "Rice, 50 kg bag x10"),
             supplier: self.supplier.clone(),
             expected_qty: QTY,
             amount: PRICE,
@@ -1013,4 +1014,22 @@ fn preview_payment_tells_any_caller_what_would_happen_without_changing_anything(
     let id2 = t.ready();
     assert_eq!(t.c.preview_payment(&id2).verdict, Verdict::Cleared);
     assert!(!t.c.get_order(&id2).paid, "a preview pays nothing");
+}
+
+#[test]
+fn every_order_has_a_title_of_1_to_64_bytes_and_keeps_it() {
+    let t = setup();
+    let mut p = t.new_order(None);
+    p.title = String::from_str(&t.env, "");
+    refused!(t.c.try_create_order(&p), Error::BadTitle);
+    let mut p = t.new_order(None);
+    p.title = String::from_str(&t.env, &"x".repeat(65));
+    refused!(t.c.try_create_order(&p), Error::BadTitle);
+    let mut p = t.new_order(None);
+    let sixty_four = "y".repeat(64);
+    p.title = String::from_str(&t.env, &sixty_four);
+    let id = t.c.create_order(&p);
+    assert_eq!(t.c.get_order(&id).title, String::from_str(&t.env, &sixty_four));
+    let id = t.c.create_order(&t.new_order(None));
+    assert_eq!(t.c.get_order(&id).title, String::from_str(&t.env, "Rice, 50 kg bag x10"));
 }

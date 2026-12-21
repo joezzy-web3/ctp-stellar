@@ -36,7 +36,7 @@ export function describeEvent(e) {
   const orderId = data.order_id ?? topics.find((t) => typeof t === 'bigint');
   let words = WORDS[name] ?? name.replace(/_/g, ' ');
   if (name === 'decision') words = Number(data.verdict) === 1 ? 'Cleared and paid' : 'Held, nothing paid';
-  return { name, words, order_id: orderId != null ? Number(orderId) : null, tx: e.txHash, at: e.ledgerClosedAt, ledger: e.ledger };
+  return { name, words, title: data.title != null ? String(data.title) : null, order_id: orderId != null ? Number(orderId) : null, tx: e.txHash, at: e.ledgerClosedAt, ledger: e.ledger };
 }
 
 /**

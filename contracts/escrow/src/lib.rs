@@ -10,7 +10,7 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN, Env, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN, Env, String, Vec,
 };
 
 pub mod rules;
@@ -28,6 +28,9 @@ pub const MIN_HOLD_SECS: u64 = 24 * 3600;
 pub const MAX_HOLD_SECS: u64 = 30 * 24 * 3600;
 /// How many times the buyer or supplier can ask the signers to count again.
 pub const MAX_RECOUNTS: u32 = 2;
+/// An order's title, in bytes: what the order is for, so everyone named on it knows. The
+/// payment checks never read it.
+pub const MAX_TITLE_BYTES: u32 = 64;
 /// A proposed date or referee change lapses after this long if the other side has not confirmed it.
 pub const PROPOSAL_TTL_SECS: u64 = 7 * 24 * 3600;
 /// After the referee rules the goods delivered, the supplier has at least this long to invoice.
@@ -146,6 +149,8 @@ slot!(RefereeProposalSlot, RefereeProposal);
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Order {
+    /// What the order is for, set once by the buyer. Read by people, never by the checks.
+    pub title: String,
     pub supplier: Address,
     /// The buyer's counter at the gate.
     pub receiver: Address,
@@ -269,6 +274,8 @@ pub enum Error {
     /// approved it can take it over as its own.
     AgentNotListed = 41,
     BadAmount = 42,
+    /// An order needs a title of 1 to 64 bytes.
+    BadTitle = 43,
 }
 
 // ---------- events ----------
@@ -329,6 +336,7 @@ pub struct AdminChanged {
 pub struct OrderCreated {
     #[topic]
     pub order_id: OrderId,
+    pub title: String,
     pub supplier: Address,
     pub expected_qty: u64,
     pub amount: i128,
@@ -515,6 +523,9 @@ pub struct SignerParam {
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewOrder {
+    /// What the order is for ("Rice, 50 kg bag x10"). Everyone named on the order sees it;
+    /// the counters still never see the quantity.
+    pub title: String,
     pub supplier: Address,
     pub expected_qty: u64,
     /// The amount to escrow, in the token's smallest unit. It moves from the buyer admin to the contract.
@@ -871,6 +882,9 @@ impl Escrow {
     /// Returns the new order's id.
     pub fn create_order(env: Env, p: NewOrder) -> Result<OrderId, Error> {
         let admin = require_admin(&env);
+        if p.title.is_empty() || p.title.len() > MAX_TITLE_BYTES {
+            return Err(Error::BadTitle);
+        }
         if p.amount <= 0 {
             return Err(Error::ZeroAmount);
         }
@@ -916,6 +930,7 @@ impl Escrow {
         let id: OrderId = env.storage().instance().get(&DataKey::NextId).unwrap();
         env.storage().instance().set(&DataKey::NextId, &(id + 1));
         let o = Order {
+            title: p.title.clone(),
             supplier: p.supplier.clone(),
             receiver: p.receiver.clone(),
             approver: p.approver.clone(),
@@ -945,6 +960,7 @@ impl Escrow {
         token(&env).transfer(&admin, env.current_contract_address(), &p.amount);
         OrderCreated {
             order_id: id,
+            title: p.title,
             supplier: p.supplier,
             expected_qty: p.expected_qty,
             amount: p.amount,
