@@ -53,5 +53,5 @@ jobs:
         working-directory: core
       - run: npm ci
       - run: npm test
-      - run: npm ci && npm run build && git diff --exit-code -- ../web/app/app.js
+      - run: npm ci && npm run build && git diff --exit-code -- ../web/app/app.js ../web/api/preclear.mjs
         working-directory: app-src

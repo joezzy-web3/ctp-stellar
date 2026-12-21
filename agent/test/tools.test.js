@@ -102,3 +102,25 @@ test('AI mode: the model cannot switch orders or submit twice, and invoice text 
   assert.equal(logs.at(-1).result.error, 'already submitted once');
   assert.equal(r.submitted, true);
 });
+
+test('buying a pre-clear: needs its own spending wallet, passes the cap and the invoice fingerprint', async () => {
+  const { chain, invoiceDir, dataDir } = setup();
+  const none = makeTools(chain, { invoiceDir, dataDir, spend: {} });
+  assert.equal((await none.buyPreclear({ order_id: 1 })).refused, true);
+  writeFileSync(join(invoiceDir, 'invoice-1.txt'), 'PO #1\nTotal 10.00 USDC\n');
+  let seen;
+  const t = makeTools(chain, {
+    invoiceDir,
+    dataDir,
+    spend: { url: 'https://seller.test/api/preclear', secret: 'S-test', maxUsdc: 0.05 },
+    buy: async (args) => {
+      seen = args;
+      return { paid_usdc: '0.01', settlement: { transaction: 'cc'.repeat(32) }, answer: { summary: 'Held' } };
+    },
+  });
+  const r = await t.buyPreclear({ order_id: 1, file: 'invoice-1.txt' });
+  assert.equal(r.paid_usdc, '0.01');
+  assert.equal(seen.maxUsdc, 0.05);
+  assert.equal(seen.invoice.length, 64);
+  assert.equal(seen.escrow, chain.escrow);
+});

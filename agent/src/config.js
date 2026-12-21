@@ -16,6 +16,9 @@ export const DEFAULTS = {
   CTP_POLL_SECS: '15',
   CTP_AI_BASE_URL: 'https://cloud-api.near.ai/v1',
   CTP_AI_MODEL: 'deepseek-ai/DeepSeek-V4.1-Flash-1214',
+  // Buying pre-clears over x402: a separate small wallet, and a cap per purchase.
+  CTP_PRECLEAR_URL: 'https://cleartopay-stellar.vercel.app/api/preclear',
+  CTP_SPEND_MAX_USDC: '0.05',
 };
 
 // Models that NEAR AI Cloud serves from attested enclaves. Anything else is "not attested".
@@ -56,6 +59,11 @@ export function loadConfig({ envFile = new URL('../.env', import.meta.url), env 
     invoiceDir: get('CTP_INVOICE_DIR'),
     dataDir: get('CTP_DATA_DIR'),
     pollSecs: Number(get('CTP_POLL_SECS')),
+    spend: {
+      url: get('CTP_PRECLEAR_URL'),
+      secret: get('CTP_SPEND_SECRET') || null,
+      maxUsdc: Number(get('CTP_SPEND_MAX_USDC')),
+    },
     ai: {
       baseURL: get('CTP_AI_BASE_URL'),
       model: get('CTP_AI_MODEL'),

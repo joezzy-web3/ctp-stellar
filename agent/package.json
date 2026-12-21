@@ -15,10 +15,10 @@
     "whoami": "node src/run.js --whoami"
   },
   "dependencies": {
+    "@ctp/core": "file:../core",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@stellar/stellar-sdk": "17.5.0",
     "openai": "7.80.0",
-    "zod": "4.6.7",
-    "@ctp/core": "file:../core"
+    "zod": "4.6.7"
   }
 }

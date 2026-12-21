@@ -6,15 +6,20 @@
   "description": "Source of the /app console. Builds into web/app/app.js, which is committed, so Vercel serves web/ as plain static files.",
   "license": "MIT",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --format=esm --platform=browser --target=es2020 --minify --define:global=globalThis --log-level=warning --outfile=../web/app/app.js",
+    "build": "esbuild src/main.js --bundle --format=esm --platform=browser --target=es2020 --minify --define:global=globalThis --log-level=warning --outfile=../web/app/app.js && npm run build:api",
     "watch": "npm run build -- --watch",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:api": "esbuild api/preclear.js --bundle --format=esm --platform=node --target=node20 --minify --log-level=warning --banner:js=\"import{createRequire as __cr}from'module';const require=__cr(import.meta.url);\" --outfile=../web/api/preclear.mjs"
   },
   "dependencies": {
     "@ctp/core": "file:../core",
     "@stellar/stellar-sdk": "17.5.0",
     "@stellar/varial-sdk": "7.0.0",
-    "buffer": "6.0.3"
+    "@x402/core": "2.34.0",
+    "@x402/hono": "2.34.0",
+    "@x402/stellar": "2.34.0",
+    "buffer": "6.0.3",
+    "hono": "4.13.27"
   },
   "devDependencies": {
     "esbuild": "0.24.2"

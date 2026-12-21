@@ -5,12 +5,12 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { contractError, explainPreview } from '@ctp/core';
+import { buyPreclear, contractError, explainPreview } from '@ctp/core';
 import { findInvoiceFor, listInvoices, parseInvoice, readInvoice, unitsToUsdc, usdcToUnits } from './invoice.js';
 
 const usdc = (u) => `${unitsToUsdc(u)} USDC`;
 
-export function makeTools(chain, { invoiceDir, dataDir, now = () => Date.now() }) {
+export function makeTools(chain, { invoiceDir, dataDir, spend = {}, now = () => Date.now(), buy = buyPreclear }) {
   const receiptsDir = join(dataDir, 'receipts');
 
   function refusal(e) {
@@ -30,6 +30,18 @@ export function makeTools(chain, { invoiceDir, dataDir, now = () => Date.now() }
   }
 
   return {
+    /** Buys a pre-clear over x402 from the spending wallet, never above the cap. */
+    async buyPreclear({ order_id, escrow = null, file = null }) {
+      if (!spend.secret) return { refused: true, why: 'no spending wallet: set CTP_SPEND_SECRET in agent/.env (a small testnet wallet, never the agent key)' };
+      const invoice = file ? readInvoice(invoiceDir, file).hash : null;
+      try {
+        const r = await buy({ url: spend.url, order: order_id, escrow: escrow || chain.escrow, invoice, secret: spend.secret, maxUsdc: spend.maxUsdc });
+        return { paid_usdc: r.paid_usdc, settlement_tx: r.settlement?.transaction ?? null, answer: r.answer };
+      } catch (e) {
+        return { refused: true, why: String(e?.message ?? e).slice(0, 200) };
+      }
+    },
+
     async agentIdentity() {
       const listed = await chain.isAgent();
       const c = await chain.config();
@@ -39,8 +51,9 @@ export function makeTools(chain, { invoiceDir, dataDir, now = () => Date.now() }
         listed_by_buyer: listed,
         buyer_admin: c.admin,
         can_sign: chain.canSign,
-        powers: ['read orders', 'preview payments', 'submit invoices', 'ask for payment'],
-        cannot: ['approve invoices', 'count deliveries', 'refund', 'change where a supplier is paid'],
+        powers: ['read orders', 'preview payments', 'submit invoices', 'ask for payment', 'buy a pre-clear over x402 from a capped wallet'],
+        cannot: ['approve invoices', 'count deliveries', 'refund', 'change where a supplier is paid', `spend more than ${spend.maxUsdc ?? 0.05} USDC on one pre-clear`],
+        spending_wallet: spend.secret ? 'set' : 'not set',
       };
     },
 

@@ -10,6 +10,7 @@ import { Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, hash,
 import { contractError } from './codes.js';
 import { TESTNET, arg, createEscrow } from './escrow.js';
 import { sealHash } from './seal.js';
+import { buyPreclear } from './x402.js';
 
 const QTY = 10;
 const PRICE = 10_000_000n; // 1.00 TUSD, 7 decimals
@@ -23,7 +24,7 @@ const randomHex = () => hex(Keypair.random().rawPublicKey()); // 32 random bytes
 export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch } = {}) {
   const server = new rpc.Server(net.rpcUrl);
   const pass = net.passphrase;
-  const cast = Object.fromEntries(['buyer', 'supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer'].map((k) => [k, Keypair.random()]));
+  const cast = Object.fromEntries(['buyer', 'supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer', 'lender'].map((k) => [k, Keypair.random()]));
   const pk = (k) => cast[k].publicKey();
   const byAddress = new Map(Object.values(cast).map((kp) => [kp.publicKey(), kp]));
   const links = [];
@@ -54,7 +55,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
   // 1. A fresh cast, funded from one Friendbot account.
   const fb = await fetchFn(`${net.friendbot}?addr=${pk('buyer')}`);
   if (!fb.ok) throw new Error('Friendbot did not fund the account; try again in a minute');
-  const others = ['supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer'];
+  const others = ['supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer', 'lender'];
   let r = await send(others.map((k) => Operation.createAccount({ destination: pk(k), startingBalance: '50' })), 'buyer', ['buyer']);
   say({ kind: 'setup', ok: true, title: 'A fresh cast', text: 'Buyer, supplier, receiver, rep, agent and referee: new testnet accounts, made for this run.', tx: r.hash });
 
@@ -162,6 +163,27 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
     say({ kind: 'wait', ok: true, title: 'Waiting out the payout hold', text: `${Math.ceil(wait / 1000)} s left of the supplier’s 60 s hold.` });
     await sleep(wait);
   }
+  // An outside agent hires ours: a lender's agent pays $0.01 in testnet USDC, over x402, for a
+  // pre-clear before it would advance money against this invoice.
+  if (net.earnAddress && net.preclearUrl) {
+    try {
+      const usdc = new Asset('USDC', net.usdcIssuer);
+      await send(
+        [
+          Operation.changeTrust({ asset: usdc, source: pk('lender') }),
+          Operation.pathPaymentStrictReceive({ sendAsset: Asset.native(), sendMax: '20', destination: pk('lender'), destAsset: usdc, destAmount: '0.05', path: [], source: pk('lender') }),
+        ],
+        'lender',
+        ['lender'],
+      );
+      const bought = await buyPreclear({ url: net.preclearUrl, order: id, escrow: escrowId, invoice: invoiceHash, secret: cast.lender.secret(), maxUsdc: 0.05, rpcUrl: net.rpcUrl, fetchFn });
+      const a = bought.answer;
+      say({ kind: 'x402', ok: a.invoice_matches === true, title: `A lender’s agent pays $${bought.paid_usdc} for a pre-clear`, text: `Over x402, to our agent. Answer: ${a.summary}${a.invoice_matches ? ' The invoice matches.' : ''}`, tx: bought.settlement?.transaction });
+    } catch (e) {
+      say({ kind: 'note', ok: true, title: 'Paid pre-clear skipped this run', text: `Couldn’t buy test USDC or reach the endpoint: ${String(e?.message ?? e).slice(0, 100)}` });
+    }
+  }
+
   const receipt = hex(hash(Buffer.from(JSON.stringify({ order: id, invoice: invoiceHash, by: pk('agent') }))));
   r = await esc.write('execute_payment', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(receipt)], pk('agent'));
   const verdict = Number(r.value?.verdict ?? r.value);

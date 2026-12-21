@@ -22,6 +22,11 @@ const reply = (fn) => async (args) => {
 };
 const orderId = { order_id: z.number().int().positive().describe('Order number') };
 
+server.registerTool('buy_preclear', {
+  description: 'Pay a small USDC fee over x402 for a pre-clear of an escrowed order: would it clear if paid now, and what stops it. Pays from the separate spending wallet, never above its cap. Optionally checks an invoice file against the on-chain fingerprint.',
+  inputSchema: { ...orderId, escrow: z.string().optional().describe('Escrow contract (C…); defaults to this agent\'s escrow'), file: z.string().optional().describe('Invoice file name to check, from the invoice folder') },
+}, reply((a) => tools.buyPreclear(a)));
+
 server.registerTool('agent_identity', {
   description: "Who this agent is, which escrow it serves, whether the buyer lists it, and what it can and cannot do.",
 }, reply(() => tools.agentIdentity()));

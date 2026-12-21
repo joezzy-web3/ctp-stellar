@@ -141,3 +141,36 @@ test('checks: no invoice means approval and amount have not passed yet', async (
   const other = ok({ paid: false, invoice: inv, supplier_approval: { invoice_hash: 'bb', amount: '5' } }, { codes: [5] });
   assert.equal(other.approval, false);
 });
+
+test('pre-clear answers from the contract preview, in plain words', async () => {
+  const { preclear } = await import('../src/index.js');
+  const order = { id: 4, title: 'Rice x10', amount: '100000000', accepted: true, paid: false, refunded: false, counts_revealed: 2, invoice: { invoice_hash: 'ab'.repeat(32), amount: '100000000' }, supplier_approval: null };
+  const esc = { escrow: 'CX', getOrder: async () => order, preview: async () => ({ verdict: 2, codes: [5], paid: false, refunded: false }) };
+  const a = await preclear(esc, 4, { invoiceHash: 'AB'.repeat(32) });
+  assert.equal(a.would_clear_now, false);
+  assert.equal(a.invoice_matches, true);
+  assert.equal(a.checks.find((c) => c.check === 'Supplier approval').ok, false);
+  assert.match(a.summary, /^Held: /);
+  const ready = await preclear({ ...esc, preview: async () => ({ verdict: 1, codes: [] }) }, 4);
+  assert.equal(ready.would_clear_now, true);
+});
+
+test('buying a pre-clear: a price over the spending cap is refused before anything is signed', async () => {
+  const { buyPreclear } = await import('../src/index.js');
+  const { Keypair } = await import('@stellar/stellar-sdk');
+  const required = {
+    x402Version: 2,
+    error: 'Payment required',
+    resource: { url: 'https://seller.test/api/preclear?order=1' },
+    accepts: [{ scheme: 'exact', network: 'stellar:testnet', amount: '1000000', asset: TESTNET.usdc, payTo: Keypair.random().publicKey(), maxTimeoutSeconds: 120, extra: { areFeesSponsored: true } }],
+  };
+  let calls = 0;
+  const fetchFn = async () => {
+    calls += 1;
+    return new Response('{}', { status: 402, headers: { 'PAYMENT-REQUIRED': Buffer.from(JSON.stringify(required)).toString('base64') } });
+  };
+  // The seller asks 0.10 USDC; the cap is 0.05.
+  await assert.rejects(buyPreclear({ url: 'https://seller.test/api/preclear', order: 1, secret: Keypair.random().secret(), maxUsdc: 0.05, fetchFn }), /spending cap/);
+  assert.equal(calls, 1);
+  await assert.rejects(buyPreclear({ url: 'https://seller.test/api/preclear', order: 1, secret: null, fetchFn }), /no spending wallet/);
+});

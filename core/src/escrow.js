@@ -11,7 +11,12 @@ export const TESTNET = {
   // The escrow's code, already uploaded: judge mode deploys its own copy from this hash.
   wasmHash: 'fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70',
   friendbot: 'https://friendbot.stellar.org',
+  // Where the agent's paid pre-clear (x402) is paid to: its earnings wallet, kept apart from
+  // every key that signs escrow calls.
+  earnAddress: 'GDT2RBCNJXUARN4R34NMIROY5NWA46QEZDAP7LMNLABUC35EF6AOGU7P',
+  preclearUrl: 'https://cleartopay-stellar.vercel.app/api/preclear',
   usdc: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
+  usdcIssuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
   // Any funded account can be the source of a read-only simulation; this is the listed agent.
   readAccount: 'GBNUU46I3YBU2APXW7NRUINKG7VED2XOJDD7GUH7XCVY3X6TQADFLOYH',
   explorer: 'https://stellar.expert/explorer/testnet',
@@ -183,6 +188,14 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     /** A counter unseals: the number and the salt, which must match its seal. */
     async revealCount(signerAddr, id, qty, saltHex) {
       return write('reveal_count', [arg.address(signerAddr), arg.u64(id), arg.u64(qty), arg.bytes32(saltHex)], signerAddr);
+    },
+    /**
+     * Asks the escrow to pay a cleared order. The agent that invoiced, the supplier or the buyer
+     * may ask; the money only ever goes to the supplier's payout account, and only if every check
+     * passes. `receiptHex` is the sha256 of the caller's own receipt, stored with the decision.
+     */
+    async executePayment(caller, id, receiptHex) {
+      return write('execute_payment', [arg.address(caller), arg.u64(id), arg.bytes32(receiptHex)], caller);
     },
     async getOrder(id) {
       return normalizeOrder(id, await read('get_order', [arg.u64(id)]));

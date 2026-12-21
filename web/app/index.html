@@ -175,13 +175,19 @@ input:hover{border-color:#BFC5CF}
 .olist li:first-child{border-top:0}
 .flash.ok{background:var(--ok-bg);color:var(--ok)}
 
+.btn.gold.pay-btn,.btn.gold.tour-btn{width:auto;min-width:240px}
 .tour-btn{width:auto;min-width:220px}
 .tour{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
 .ts{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid #EDEFF3}
 .ts:first-child{border-top:0}
 .ts .ti{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;background:var(--ok-bg);color:var(--ok)}
 .ts.attack .ti{background:#E8ECF7;color:var(--cobalt)}
-.ts.wait .ti{background:#F1F3F8;color:var(--mute)}
+.ts.wait .ti,.ts.note .ti{background:#F1F3F8;color:var(--mute)}
+.ts.x402 .ti{background:#FAF0D7;color:var(--hold)}
+.ts.x402 b::before{content:'x402 · ';color:var(--hold);font-weight:500}
+.earn b{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.earn small{font-size:15px;color:var(--mute);font-weight:500}
+.earn p{margin:4px 0 0;font-size:14px;color:#3B4A63}
 .ts.bad .ti{background:var(--err-bg);color:var(--err)}
 .ts b{display:block;font-weight:600;color:var(--navy)}
 .ts div span{font-size:14px;color:#3B4A63}

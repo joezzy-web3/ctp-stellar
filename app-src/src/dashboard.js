@@ -125,6 +125,15 @@ function feed(events, explorer, err, loaded) {
   return `<div class="card"><div class="card-h"><b>Activity</b><span class="hint">from the contract’s own events</span></div><ul class="feed">${rows}</ul></div>`;
 }
 
+function earnCard(state) {
+  const e = state.earnings;
+  const bal = e?.usdc != null ? `<b>${esc(e.usdc)} <small>USDC earned</small></b>` : `<b><small>${e?.address ? 'Reading the balance…' : 'Earnings wallet not set yet'}</small></b>`;
+  return `<div class="card earn"><div class="card-h"><b>Earnings</b><span class="hint">x402 · $0.01 per pre-clear</span></div>
+    ${bal}
+    <p>Other agents pay to ask: would this order clear if paid now, and what stops it? The answer comes from the contract’s own preview. Paid to a wallet that signs nothing else.</p>
+    <p class="mono hint">GET /api/preclear?order=&lt;id&gt;${e?.address ? ` · pays ${esc(short(e.address))}` : ''}</p></div>`;
+}
+
 export function liveStatus({ error, loading, updatedAt }) {
   if (error) return '<span class="live err">Can’t reach Stellar · retrying</span>';
   const t = updatedAt ? ` · ${new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '';
@@ -140,7 +149,7 @@ export function dashboard(state, { title = 'Dashboard', only = null } = {}) {
     return `${head}<div class="grid"><div class="col">${book(orders, sel?.id)}</div><div class="col side-col">${detail(sel)}</div></div>`;
   }
   if (only === 'agent') {
-    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div><div class="col side-col">${detail(sel)}</div></div>`;
+    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${earnCard(state)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div><div class="col side-col">${detail(sel)}</div></div>`;
   }
   return `${head}
     ${kpis(orders)}

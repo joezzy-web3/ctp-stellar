@@ -1,6 +1,7 @@
 // The /app console. Reads the escrow straight from Stellar testnet in the browser; signs with
 // Varial (formerly Freighter). No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
+import { Asset } from '@stellar/stellar-sdk';
 import { TESTNET, arg, checksFor, runTour, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
@@ -47,6 +48,7 @@ const state = {
   busy: null,
   invCheck: {},
   picking: false,
+  earnings: { address: TESTNET.earnAddress, usdc: null },
   tour: { running: false, started: null, steps: [], result: null, error: null },
 };
 
@@ -112,6 +114,10 @@ async function load() {
     state.admin = cfg.admin;
     state.nextId = cfg.next_order_id;
     state.agentListed = await reader.isAgent(state.agent).catch(() => false);
+    if (TESTNET.earnAddress) {
+      const b = await reader.server.getAssetBalance(TESTNET.earnAddress, new Asset('USDC', TESTNET.usdcIssuer)).catch(() => null);
+      if (b?.balanceEntry) state.earnings.usdc = unitsToUsdc(b.balanceEntry.amount);
+    }
     try {
       // First load scans the node's window; later loads fetch only what is new.
       const r = await recentEvents(reader.server, TESTNET.escrow, { from: state.eventsCursor });
@@ -398,6 +404,13 @@ root.addEventListener('click', async (ev) => {
     case 'approve': {
       const o = orderOf(ev);
       return run(`approve-${o.id}`, () => signer.approveInvoice(state.wallet.address, o.id, o.invoice.invoice_hash, o.invoice.amount), `Invoice for order #${o.id} approved.`);
+    }
+    case 'get-paid': {
+      // The supplier pulls the payment itself; the contract still runs all five checks.
+      const o = orderOf(ev);
+      const me = state.wallet.address;
+      const receipt = await sha256Hex(new TextEncoder().encode(JSON.stringify({ order: o.id, invoice: o.invoice.invoice_hash, by: me, at: new Date().toISOString() })));
+      return run(`pay-${o.id}`, () => signer.executePayment(me, o.id, receipt), `Order #${o.id} paid to your payout account.`);
     }
     case 'seal': {
       const o = orderOf(ev);

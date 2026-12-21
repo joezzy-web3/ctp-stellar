@@ -79,9 +79,15 @@ export function invoicesPage(state) {
           : check.match
             ? `<p class="dry ok"><span>✓</span>${esc(check.name)} matches this invoice’s fingerprint.</p>`
             : `<p class="dry no"><span>×</span>${esc(check.name)} doesn’t match. Don’t approve an invoice you didn’t send.</p>${picker}`;
+      const ready = o.preview?.verdict === 1;
+      const payBusy = state.busy === `pay-${o.id}`;
       const action = o.paid
         ? '<p class="dry ok"><span>✓</span>Paid.</p>'
-        : approved
+        : approved && ready
+          ? `<p class="dry ok"><span>✓</span>All five checks pass. Don’t wait for the agent: ask the escrow to pay you.</p>
+        ${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
+        <div class="acts end"><button type="button" class="btn gold pay-btn" data-act="get-paid" data-order="${o.id}" ${g.ok && !payBusy ? '' : 'disabled'}>${payBusy ? 'Waiting for Varial…' : `Get paid now · ${unitsToUsdc(inv.amount)} USDC`}</button></div>`
+          : approved
           ? '<p class="dry ok"><span>✓</span>Approved. One of the five checks passes.</p>'
           : `${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
         <div class="acts end"><button type="button" class="btn pri" data-act="approve" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Varial…' : `Approve ${unitsToUsdc(inv.amount)} USDC`}</button></div>`;
@@ -95,6 +101,7 @@ export function invoicesPage(state) {
       </ul>
       ${approved || o.paid ? '' : fileLine}
       ${note(state, `approve-${o.id}`)}
+      ${note(state, `pay-${o.id}`)}
       ${action}
     </section>`;
     })

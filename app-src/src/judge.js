@@ -1,7 +1,7 @@
 // Judge mode: one button plays a whole order on testnet, with its own cast and escrow.
 import { esc, short } from './util.js';
 
-const icon = (s) => (s.kind === 'attack' ? (s.ok ? '⛨' : '!') : s.kind === 'wait' ? '…' : s.ok ? '✓' : '!');
+const icon = (s) => (s.kind === 'attack' ? (s.ok ? '⛨' : '!') : s.kind === 'x402' ? '$' : s.kind === 'wait' || s.kind === 'note' ? '…' : s.ok ? '✓' : '!');
 
 export function judgePage(state) {
   const t = state.tour;
