@@ -27,7 +27,11 @@ function log(entry) {
   appendFileSync(logFile, JSON.stringify(line) + '\n');
   return line;
 }
+// Order titles, so each line says what the order is for ("#4 Rice, 50 kg bag x10: …").
+const titles = new Map();
 function say(text, entry = {}) {
+  const t = titles.get(entry.order_id);
+  if (t) text = text.replace(/^#(\d+):/, `#$1 ${t}:`);
   console.log(`${new Date().toLocaleTimeString()}  ${text}`);
   log({ type: 'say', text, ...entry });
 }
@@ -50,6 +54,7 @@ async function pass() {
   const { next_order_id: next } = await chain.config();
   for (let id = 1; id < next; id++) {
     const o = await chain.getOrder(id);
+    if (o.title) titles.set(id, o.title);
     const s = nextStep(o, chain.me);
     if (s.step === 'skip' || s.step === 'done') continue;
     if (s.step === 'wait') {

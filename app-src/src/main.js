@@ -2,7 +2,7 @@
 // Varial (formerly Freighter). No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
 import { TESTNET, arg, checksFor, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
-import { buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
+import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
 import { CAST, peoplePage, readPeople } from './people.js';
 import { countsPage, roleOn, sealKey } from './signer.js';
@@ -403,9 +403,15 @@ root.addEventListener('input', (ev) => {
     state.inputs[t.dataset.in] = t.value;
     return;
   }
-  if (t.dataset.f) d[t.dataset.f] = t.value;
-  else if (t.dataset.line != null) d.lines[Number(t.dataset.line)][t.dataset.k] = t.value;
-  else return;
+  if (t.dataset.f) {
+    d[t.dataset.f] = t.value;
+    // Writing a title by hand keeps it; clearing it goes back to the one made from the lines.
+    if (t.dataset.f === 'title') d.titleEdited = t.value.trim() !== '';
+  } else if (t.dataset.line != null) {
+    d.lines[Number(t.dataset.line)][t.dataset.k] = t.value;
+    const box = root.querySelector('[data-f="title"]');
+    if (box && !d.titleEdited) box.value = autoTitle(d);
+  } else return;
   saveDraft(d);
   const box = root.querySelector('[data-totals]');
   if (box) {

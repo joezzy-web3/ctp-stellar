@@ -38,7 +38,7 @@ export function acceptPage(state) {
       const busy = state.busy === `accept-${o.id}`;
       return `
     <section class="rsec act" id="order-${o.id}">
-      <div class="rsec-h"><h2>Order #${o.id}</h2><span class="amt-s">${unitsToUsdc(o.amount)} ${USDC_ICON}USDC</span></div>
+      <div class="rsec-h"><h2>Order #${o.id}${o.title ? ` <span class="h2t">${esc(o.title)}</span>` : ''}</h2><span class="amt-s">${unitsToUsdc(o.amount)} ${USDC_ICON}USDC</span></div>
       <ul class="rw">
         <li><span>Units</span><b>${o.expected_qty}</b></li>
         <li><span>Deliver by</span><b>${esc(niceDateTs(o.invoice_by))}</b></li>
@@ -87,7 +87,7 @@ export function invoicesPage(state) {
         <div class="acts end"><button type="button" class="btn pri" data-act="approve" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Varial…' : `Approve ${unitsToUsdc(inv.amount)} USDC`}</button></div>`;
       return `
     <section class="rsec act" id="order-${o.id}">
-      <div class="rsec-h"><h2>Order #${o.id}</h2><span class="amt-s">${unitsToUsdc(inv.amount)} ${USDC_ICON}USDC</span></div>
+      <div class="rsec-h"><h2>Order #${o.id}${o.title ? ` <span class="h2t">${esc(o.title)}</span>` : ''}</h2><span class="amt-s">${unitsToUsdc(inv.amount)} ${USDC_ICON}USDC</span></div>
       <ul class="rw">
         <li><span>Escrowed</span><b>${unitsToUsdc(o.amount)} USDC</b></li>
         <li><span>Submitted by</span><b class="mono">${esc(short(inv.submitted_by))}</b><em>the agent</em></li>

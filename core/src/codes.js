@@ -24,6 +24,7 @@ export const ERRORS = {
   34: 'NoDispute', 35: 'NotOrderAgent', 36: 'DeliveryNotConfirmed', 37: 'NotFullAmount',
   38: 'BackstopNotYet', 39: 'AgentIsSupplier', 40: 'BuyerIsSupplier', 41: 'AgentNotListed',
   42: 'BadAmount',
+  43: 'BadTitle',
 };
 
 const ERROR_WORDS = {
@@ -36,6 +37,7 @@ const ERROR_WORDS = {
   NoInvoice: 'there is no invoice to pay',
   BadAmount: 'the amount must be above zero',
   AgentNotListed: 'the agent that submitted this invoice is no longer listed',
+  BadTitle: 'an order needs a title of 1 to 64 bytes',
 };
 
 export function explainPreview(p) {

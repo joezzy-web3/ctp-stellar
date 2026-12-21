@@ -7,7 +7,7 @@ import { Address, BASE_FEE, Contract, TransactionBuilder, nativeToScVal, rpc, sc
 export const TESTNET = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
   passphrase: 'Test SDF Network ; September 2015',
-  escrow: 'CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV',
+  escrow: 'CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX',
   usdc: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
   // Any funded account can be the source of a read-only simulation; this is the listed agent.
   readAccount: 'GBNUU46I3YBU2APXW7NRUINKG7VED2XOJDD7GUH7XCVY3X6TQADFLOYH',
@@ -30,6 +30,7 @@ export const arg = {
  */
 arg.newOrder = (p) => {
   const fields = {
+    title: xdr.ScVal.scvString(String(p.title ?? '')),
     agent: arg.address(p.agent),
     amount: arg.i128(p.amount),
     approver: p.approver ? arg.address(p.approver) : xdr.ScVal.scvVoid(),
@@ -45,6 +46,10 @@ arg.newOrder = (p) => {
       .map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: fields[k] })),
   );
 };
+
+/** The contract refuses an empty title or one over this many bytes (UTF-8). */
+export const MAX_TITLE_BYTES = 64;
+export const titleBytes = (t) => new TextEncoder().encode(String(t ?? '')).length;
 
 /** Role numbers as the contract stores them. */
 export const ROLE = { 1: 'Receiver', 2: 'Approver', 3: 'Supplier rep' };
@@ -71,6 +76,7 @@ export function normalizeOrder(id, o) {
     accepted: Boolean(o.accepted),
     paid: Boolean(o.paid),
     refunded: Boolean(o.refunded),
+    title: o.title != null ? String(o.title) : '',
     counts_revealed: (o.reveals ?? []).length,
     recounts: Number(o.recounts ?? 0),
     commits: (o.commits ?? []).map((c) => ({ signer: c.signer, role: Number(c.role), hash: hex(c.hash) })),
