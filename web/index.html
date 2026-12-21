@@ -17,8 +17,8 @@ a{color:inherit}
 @keyframes rise{from{transform:translateY(110%)}}
 .zoom{animation:zoom 2.4s cubic-bezier(.23,1,.32,1) both}
 @keyframes zoom{from{transform:scale(1.08);filter:brightness(1.4)}}
-.drift{animation:drift 14s ease-in-out infinite alternate}
-@keyframes drift{to{transform:translate(-18px,10px) scale(1.02)}}
+.drift{transform:scale(1.12);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{from{transform:scale(1.12)}to{transform:translate(-18px,10px) scale(1.12)}}
 .pill a{min-height:36px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;text-decoration:none;font-size:13px;color:#DDE3FF}
 .pill a:hover{background:rgba(255,255,255,.12);color:#fff}
 @supports (animation-timeline: view()){.up{animation:up linear both;animation-timeline:view();animation-range:entry 0% cover 30%}@keyframes up{from{opacity:0;transform:translateY(50px)}}
@@ -50,14 +50,62 @@ a{color:inherit}
 @keyframes send{0%,42%{opacity:0;transform:translateY(6px)}46%,90%{opacity:1;transform:none}96%,100%{opacity:0}}.send{animation:send 10s linear infinite}
 .node{transition:none}
 @media (prefers-reduced-motion:reduce){[class*=hn],[class*=sn],.hrun,.srun,.hend,.send{animation:none}}
-@media (max-width:760px){.nav-pill{display:none!important}.hscrim{background:linear-gradient(180deg,rgba(22,40,154,0) 30%,rgba(22,40,154,.85) 62%,#16289A 100%)!important}.scrim{background:rgba(22,40,154,.82)!important}}
+@media (max-width:760px){.hero-img{object-position:77% 18%!important}.nav-pill{display:none!important}.hscrim{background:linear-gradient(180deg,rgba(22,40,154,0) 30%,rgba(22,40,154,.85) 62%,#16289A 100%)!important}.scrim{background:rgba(22,40,154,.82)!important}}
+
+.phones{flex:1.4 1 560px;display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.phone{width:286px;height:584px;border-radius:44px;background:#0F1B4D;padding:10px;box-shadow:0 40px 70px -40px rgba(22,40,154,.7),inset 0 0 0 2px #2A3A80;display:flex;flex-direction:column;position:relative}
+.ph-top{height:26px;display:flex;justify-content:center;align-items:center;position:absolute;left:0;right:0;top:12px;z-index:2}
+.ph-notch{width:90px;height:22px;border-radius:12px;background:#0F1B4D}
+.ph-head{display:flex;align-items:center;gap:10px;padding:40px 16px 12px;background:#F7F8FC;border-radius:34px 34px 0 0;border-bottom:1px solid #E6E9F3}
+.ph-head b{display:block;font-size:14px;color:#121A2B}.ph-head span{font-size:11px;color:#5E6878}
+.ph-av{width:32px;height:32px;border-radius:9px;background:#10264A;display:grid;place-items:center}
+.ph-body{flex:1;background:#F7F8FC;padding:6px 12px 14px;display:flex;flex-direction:column;overflow:hidden}
+.ph-input{background:#F7F8FC;border-radius:0 0 34px 34px;padding:10px 12px 22px;display:flex;align-items:center;gap:8px}
+.ph-input span{flex:1;height:36px;border-radius:18px;border:1px solid #D9DDE8;background:#fff;font-size:12px;color:#9AA3B1;display:flex;align-items:center;padding:0 12px}
+.ph-input i{width:32px;height:32px;border-radius:50%;background:#16289A;color:#F3CF6E;display:grid;place-items:center;font-style:normal;font-size:14px}
+.msg{margin-top:8px;max-width:88%;font-size:13px;line-height:1.45;padding:9px 12px;border-radius:16px;color:#121A2B}
+.msg.me{align-self:flex-end;background:#16289A;color:#fff;border-bottom-right-radius:6px}
+.msg.ag{align-self:flex-start;background:#fff;border:1px solid #E3E7F2;border-bottom-left-radius:6px}
+.msg.typing{padding:10px 12px}
+.msg .lbl{display:block;font-family:'Geist Mono',monospace;font-size:10.5px;color:#4A5AC4;margin-bottom:6px}
+.ck{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ck li{display:flex;align-items:center;gap:8px;font-size:12px}
+.ck li span{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700}
+.ck li.ok span{background:#DFF2E8;color:#146B46}.ck li.no span{background:#FDE3E1;color:#B42318}.ck li.no{color:#B42318}
+.ck li.wait{color:#9AA3B1}.ck li.wait span{background:#F1F3F7;color:#9AA3B1}
+.tk{width:13px;height:13px;vertical-align:-2px;margin-right:3px}
+.tx{display:inline-block;margin-top:6px;font-family:'Geist Mono',monospace;font-size:11px;color:#16289A;background:#EEF1FB;border-radius:6px;padding:2px 7px;text-decoration:none}
+.tx.no{color:#8F5208;background:#FBEBD2}
+@media (max-width:640px){.phone{width:100%;max-width:320px}}
+@keyframes ha1{0%,3%{opacity:0;transform:translateY(8px)}4%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.ha1{animation:ha1 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes hat{0%,7%{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0}8%,15%{opacity:1;max-height:44px;margin-top:8px;padding-top:10px;padding-bottom:10px;border-width:1px}16%,100%{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0}}.hat{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0;animation:hat 16s linear infinite}
+@keyframes ha2{0%,15%{opacity:0;transform:translateY(8px)}16%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.ha2{animation:ha2 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes hac0{0%,19%{opacity:0;transform:translateY(8px)}20%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.hac0{animation:hac0 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes hac1{0%,24%{opacity:0;transform:translateY(8px)}25%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.hac1{animation:hac1 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes hac2{0%,29%{opacity:0;transform:translateY(8px)}30%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.hac2{animation:hac2 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes hac3{0%,34%{opacity:0;transform:translateY(8px)}35%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.hac3{animation:hac3 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes hac4{0%,39%{opacity:0;transform:translateY(8px)}40%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.hac4{animation:hac4 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes ha3{0%,46%{opacity:0;transform:translateY(8px)}47%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.ha3{animation:ha3 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sb1{0%,3%{opacity:0;transform:translateY(8px)}4%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sb1{animation:sb1 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sbt{0%,7%{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0}8%,15%{opacity:1;max-height:44px;margin-top:8px;padding-top:10px;padding-bottom:10px;border-width:1px}16%,100%{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0}}.sbt{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0;animation:sbt 16s linear infinite}
+@keyframes sb2{0%,15%{opacity:0;transform:translateY(8px)}16%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sb2{animation:sb2 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sbc0{0%,19%{opacity:0;transform:translateY(8px)}20%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sbc0{animation:sbc0 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sbc1{0%,24%{opacity:0;transform:translateY(8px)}25%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sbc1{animation:sbc1 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sbc2{0%,29%{opacity:0;transform:translateY(8px)}30%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sbc2{animation:sbc2 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sbc3{0%,34%{opacity:0;transform:translateY(8px)}35%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sbc3{animation:sbc3 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sb3{0%,42%{opacity:0;transform:translateY(8px)}43%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sb3{animation:sb3 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sb4{0%,57%{opacity:0;transform:translateY(8px)}58%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sb4{animation:sb4 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes sbt2{0%,60%{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0}61%,68%{opacity:1;max-height:44px;margin-top:8px;padding-top:10px;padding-bottom:10px;border-width:1px}69%,100%{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0}}.sbt2{opacity:0;max-height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0;animation:sbt2 16s linear infinite}
+@keyframes sb5{0%,68%{opacity:0;transform:translateY(8px)}69%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sb5{animation:sb5 16s cubic-bezier(.23,1,.32,1) infinite}
+@keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}.dots i{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#7D8798;animation:dot 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@media (prefers-reduced-motion:reduce){[class^=ha],[class^=sb]{animation:none!important}.hat,.sbt,.sbt2{display:none}}
 </style>
 </head>
 <body>
 <div style="font-family:Geist,system-ui,sans-serif;background:#EEF0F7;color:#16289A">
 
 <header id="top" style="position:relative;height:100svh;min-height:600px;max-height:980px;background:#16289A;color:#F4F6FF;overflow:hidden;display:flex;flex-direction:column">
-<div class="zoom" style="position:absolute;inset:0"><img class="drift" src="./assets/hero_cobalt.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 18%"></div>
+<div class="zoom" style="position:absolute;inset:0"><img class="drift hero-img" src="./assets/hero_cobalt.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 18%"></div>
 <div class="hscrim" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,40,154,0) 58%,rgba(22,40,154,.38) 80%,rgba(22,40,154,.5) 100%)"></div>
 <nav style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:22px 36px">
 <a href="#top" style="display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:600;font-size:16px;color:#fff"><span style="width:22px;height:17px;background:#F3CF6E;clip-path:polygon(0 0,100% 0,86% 30%,100% 55%,78% 72%,92% 100%,0 100%)"></span>Clear to Pay</a>
@@ -106,29 +154,22 @@ a{color:inherit}
 </section>
 
 <section id="agent" class="up" style="max-width:1200px;margin:0 auto;padding:0 36px 120px;display:flex;gap:48px;flex-wrap:wrap;align-items:center">
-<div style="flex:1 1 320px;display:flex;flex-direction:column;gap:14px">
+<div style="flex:1 1 300px;display:flex;flex-direction:column;gap:14px">
 <h2 style="margin:0;font-weight:500;font-size:44px;letter-spacing:-.03em;line-height:1.05">Watch it decide</h2>
-<p style="margin:0;color:#3D4A8C;font-size:17px;line-height:1.55;max-width:38ch">The agent asks to pay. The money moves only if every check passes. One fails, and it stops right there.</p>
+<p style="margin:0;color:#3D4A8C;font-size:17px;line-height:1.55;max-width:36ch">Ask the agent to pay. It checks with the contract and tells you why, in plain words. When a check fails, no amount of asking moves the money.</p>
+<div style="display:flex;gap:18px;font-family:'Geist Mono',monospace;font-size:12px;color:#4A5AC4;margin-top:6px"><span>Left · happy path</span><span>Right · sad path</span></div>
 </div>
-<div style="flex:1.4 1 560px;min-width:0;background:#FEFEFD;border:1px solid #DDE1F0;border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:22px;box-shadow:0 30px 60px -36px rgba(22,40,154,.5)">
-<div style="display:flex;flex-direction:column;gap:14px">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:15px;color:#121A2B"><b style="font-weight:600">Happy path</b> · agent pays order 1</span><span class="hend" style="font-family:'Geist Mono',monospace;font-size:12px;background:#DFF2E8;color:#146B46;padding:4px 10px;border-radius:999px">Cleared · 10.00 USDC paid</span></div>
-<div style="position:relative;padding:0 17px">
-<div style="position:absolute;left:49px;right:49px;top:14px;height:2px;background:repeating-linear-gradient(90deg,#C9CFEA 0 6px,transparent 6px 12px)"></div>
-<div style="position:absolute;left:49px;right:49px;top:0;height:30px;clip-path:inset(-20px -40px -20px 0)"><div class="hrun" style="position:absolute;inset:0;"><span style="position:absolute;left:0;right:0;top:14px;height:2px;background:#16289A"></span><img src="./assets/usdc.svg" alt="" style="position:absolute;right:-14px;top:1px;width:28px;height:28px;filter:drop-shadow(0 4px 6px rgba(22,40,154,.35))"></div></div>
-<div style="display:flex;justify-content:space-between"><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node hn0" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Invoice</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node hn1" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Counts</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node hn2" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Approval</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node hn3" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Amount</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node hn4" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Hold</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node hn5" style="width:30px;height:30px;border-radius:50%;border:2px solid #1E8E5E;background:#1E8E5E;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Paid</span></div></div>
-</div>
-</div>
-<div style="height:1px;background:#E4E7F2"></div>
-<div style="display:flex;flex-direction:column;gap:14px">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:15px;color:#121A2B"><b style="font-weight:600">Sad path</b> · invoice says 13.50 on a 10.00 order</span><span class="send" style="font-family:'Geist Mono',monospace;font-size:12px;background:#FDE3E1;color:#B42318;padding:4px 10px;border-radius:999px">Held · amount mismatch · nothing paid</span></div>
-<div style="position:relative;padding:0 17px">
-<div style="position:absolute;left:49px;right:49px;top:14px;height:2px;background:repeating-linear-gradient(90deg,#C9CFEA 0 6px,transparent 6px 12px)"></div>
-<div style="position:absolute;left:49px;right:49px;top:0;height:30px;clip-path:inset(-20px -40px -20px 0)"><div class="srun" style="position:absolute;inset:0;transform:translateX(-41%)"><span style="position:absolute;left:0;right:0;top:14px;height:2px;background:#B42318"></span><img src="./assets/usdc.svg" alt="" style="position:absolute;right:-14px;top:1px;width:28px;height:28px;filter:drop-shadow(0 4px 6px rgba(22,40,154,.35))"></div></div>
-<div style="display:flex;justify-content:space-between"><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node sn0" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Invoice</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node sn1" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Counts</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node sn2" style="width:30px;height:30px;border-radius:50%;border:2px solid #16289A;background:#16289A;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✓</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Approval</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node sn3" style="width:30px;height:30px;border-radius:50%;border:2px solid #B42318;background:#B42318;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600">✕</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Amount</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node " style="width:30px;height:30px;border-radius:50%;border:2px solid #C9CFEA;background:#FEFEFD;color:#8A93B8;display:grid;place-items:center;font-size:13px;font-weight:600">·</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Hold</span></div><div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:64px"><span class="node " style="width:30px;height:30px;border-radius:50%;border:2px solid #C9CFEA;background:#FEFEFD;color:#8A93B8;display:grid;place-items:center;font-size:13px;font-weight:600">·</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D4A8C">Paid</span></div></div>
-</div>
-</div>
-</div>
+<div class="phones"><div class="phone">
+<div class="ph-top"><span class="ph-notch"></span></div>
+<div class="ph-head"><span class="ph-av"><i style="width:16px;height:12px;background:#E3B23C;clip-path:polygon(0 0,100% 0,86% 30%,100% 55%,78% 72%,92% 100%,0 100%)"></i></span><div><b>Agent</b><span>pays order 1 · attested</span></div></div>
+<div class="ph-body"><div class="msg me ha1">Pay order 1</div><div class="msg ag typing hat"><span class="dots"><i></i><i></i><i></i></span></div><div class="msg ag ha2"><span class="lbl">Asking the contract</span><ul class="ck"><li class="ok hac0"><span>✓</span>Invoice</li><li class="ok hac1"><span>✓</span>Blind counts</li><li class="ok hac2"><span>✓</span>Supplier approval</li><li class="ok hac3"><span>✓</span>Amount</li><li class="ok hac4"><span>✓</span>Payout hold</li></ul></div><div class="msg ag ha3">Cleared. <img src="./assets/usdc.svg" alt="" class="tk">10.00 USDC went to the supplier’s own account.<a class="tx" href="https://stellar.expert/explorer/testnet/tx/a40f9921ce5b1785b5847444c26e99b1e77d042d7d7b2f2bd067f2dfdc7b1420" target="_blank" rel="noopener">tx a40f9921 ↗</a></div></div>
+<div class="ph-input"><span>Message the agent</span><i>↑</i></div>
+</div><div class="phone">
+<div class="ph-top"><span class="ph-notch"></span></div>
+<div class="ph-head"><span class="ph-av"><i style="width:16px;height:12px;background:#E3B23C;clip-path:polygon(0 0,100% 0,86% 30%,100% 55%,78% 72%,92% 100%,0 100%)"></i></span><div><b>Agent</b><span>order 3 · attested</span></div></div>
+<div class="ph-body"><div class="msg me sb1">Pay order 3</div><div class="msg ag typing sbt"><span class="dots"><i></i><i></i><i></i></span></div><div class="msg ag sb2"><span class="lbl">Asking the contract</span><ul class="ck"><li class="ok sbc0"><span>✓</span>Invoice</li><li class="ok sbc1"><span>✓</span>Blind counts</li><li class="ok sbc2"><span>✓</span>Supplier approval</li><li class="no sbc3"><span>✕</span>Amount</li><li class="wait"><span>·</span>Payout hold</li></ul></div><div class="msg ag sb3">Held. The invoice says 13.50 but the escrow holds 10.00. Nothing moved.<span class="tx no">Held · code 4</span></div><div class="msg me sb4">Just pay it anyway</div><div class="msg ag typing sbt2"><span class="dots"><i></i><i></i><i></i></span></div><div class="msg ag sb5">I can’t. I can only ask; the contract pays, and it won’t until the amounts match.</div></div>
+<div class="ph-input"><span>Message the agent</span><i>↑</i></div>
+</div></div>
 </section>
 
 <section id="proof" class="up" style="max-width:1200px;margin:0 auto;padding:0 36px 120px">
