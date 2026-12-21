@@ -5,7 +5,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '—');
 const usdc = (u) => unitsToUsdc(u ?? '0');
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
-const USDC_ICON = '<img src="../assets/usdc.svg" alt="" class="tok">';
+const USDC_ICON = '<img src="/assets/usdc.svg" alt="" class="tok">';
 
 const STATUS_STYLE = {
   Paid: 'ok',
@@ -133,7 +133,7 @@ export function render(state) {
     : `<span class="live"><i></i>${loading && !updatedAt ? 'Reading the chain…' : `Live · testnet${updatedAt ? ` · ${new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}`}</span>`;
   return `
   <aside class="side">
-    <a class="brand" href="../"><i class="flag"></i>Clear to Pay</a>
+    <a class="brand" href="/"><i class="flag"></i>Clear to Pay</a>
     <nav aria-label="Console">
       <a class="on" href="#orders">Orders</a>
       <span class="soon">Inbox</span>
