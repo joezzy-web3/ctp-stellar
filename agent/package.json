@@ -1,0 +1,21 @@
+{
+  "name": "ctp-stellar-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clear to Pay on Stellar: the buyer's invoice agent, its MCP server and its loop",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "agent": "node src/run.js",
+    "mcp": "node src/mcp.js",
+    "whoami": "node src/run.js --whoami"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@stellar/stellar-sdk": "17.5.0",
+    "openai": "7.80.0",
+    "zod": "4.6.7"
+  }
+}
