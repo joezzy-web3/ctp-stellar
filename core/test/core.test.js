@@ -96,3 +96,23 @@ test('the four console writes build their calls before asking the wallet', async
   assert.match(seen.join(), /reveal_count/);
   void rpc;
 });
+
+test('recent events: clamps to what the node holds, pages forward, keeps the newest', async () => {
+  const { recentEvents } = await import('../src/index.js');
+  const ev = (n) => ({ topic: [], value: null, txHash: `t${n}`, ledgerClosedAt: '', ledger: n });
+  const calls = [];
+  const server = {
+    getLatestLedger: async () => ({ sequence: 200_000 }),
+    getHealth: async () => { throw new Error('no health'); },
+    getEvents: async (q) => {
+      calls.push(q);
+      if (q.startLedger != null && q.startLedger < 180_000) throw new Error('startLedger must be between the oldest ledger: 180000 and the latest ledger: 200000');
+      if (q.startLedger != null) return { events: Array.from({ length: 100 }, (_, i) => ev(180_001 + i)), cursor: 'c1' };
+      return { events: Array.from({ length: 7 }, (_, i) => ev(190_000 + i)), cursor: 'c2' };
+    },
+  };
+  const out = await recentEvents(server, TESTNET.escrow, { keep: 5 });
+  assert.equal(calls[1].startLedger, 180_001);
+  assert.equal(calls[2].cursor, 'c1');
+  assert.deepEqual(out.map((e) => e.ledger), [190_006, 190_005, 190_004, 190_003, 190_002]);
+});
