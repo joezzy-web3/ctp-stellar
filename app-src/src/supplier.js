@@ -37,7 +37,7 @@ export function acceptPage(state) {
       const rep = state.inputs[`rep-${o.id}`] ?? '';
       const busy = state.busy === `accept-${o.id}`;
       return `
-    <section class="rsec act">
+    <section class="rsec act" id="order-${o.id}">
       <div class="rsec-h"><h2>Order #${o.id}</h2><span class="amt-s">${unitsToUsdc(o.amount)} ${USDC_ICON}USDC</span></div>
       <ul class="rw">
         <li><span>Units</span><b>${o.expected_qty}</b></li>
@@ -71,12 +71,14 @@ export function invoicesPage(state) {
       const g = gate(state, o);
       const busy = state.busy === `approve-${o.id}`;
       const check = state.invCheck[o.id];
-      const fileLine =
-        check == null
-          ? `<label class="file">Check the file you sent <input type="file" data-inv-file="${o.id}"></label>`
-          : check
-            ? '<p class="dry ok"><span>✓</span>Your file matches this invoice’s fingerprint.</p>'
-            : '<p class="dry no"><span>×</span>That file doesn’t match. Don’t approve an invoice you didn’t send.</p>';
+      const picker = `<label class="file">${check ? 'Check another file' : 'Check the file you sent'} <input type="file" data-inv-file="${o.id}"></label>`;
+      const fileLine = !check
+        ? picker
+        : check.error
+          ? `<p class="dry warn"><span>!</span>${esc(check.error)}</p>${picker}`
+          : check.match
+            ? `<p class="dry ok"><span>✓</span>${esc(check.name)} matches this invoice’s fingerprint.</p>`
+            : `<p class="dry no"><span>×</span>${esc(check.name)} doesn’t match. Don’t approve an invoice you didn’t send.</p>${picker}`;
       const action = o.paid
         ? '<p class="dry ok"><span>✓</span>Paid.</p>'
         : approved
@@ -84,7 +86,7 @@ export function invoicesPage(state) {
           : `${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
         <div class="acts end"><button type="button" class="btn pri" data-act="approve" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for Varial…' : `Approve ${unitsToUsdc(inv.amount)} USDC`}</button></div>`;
       return `
-    <section class="rsec act">
+    <section class="rsec act" id="order-${o.id}">
       <div class="rsec-h"><h2>Order #${o.id}</h2><span class="amt-s">${unitsToUsdc(inv.amount)} ${USDC_ICON}USDC</span></div>
       <ul class="rw">
         <li><span>Escrowed</span><b>${unitsToUsdc(o.amount)} USDC</b></li>

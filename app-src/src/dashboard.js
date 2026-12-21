@@ -1,5 +1,6 @@
 // The live dashboard: orders, the five checks and the agent, read straight from the chain.
 import { CODES } from '@ctp/core';
+import { nextStep } from './steps.js';
 import { esc, short, usdc } from './util.js';
 
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
@@ -44,7 +45,7 @@ function book(orders, selected) {
     .reverse()
     .map(
       (o) => `
-    <button type="button" class="row${o.id === selected ? ' sel' : ''}" data-order="${o.id}">
+    <button type="button" class="row${o.id === selected ? ' sel' : ''}" data-order="${o.id}" title="${esc(nextStep(o)?.label ? `Next: ${nextStep(o).label}` : 'See its checks')}">
       <span class="mono">#${o.id}</span>
       <span>Supplier ${esc(short(o.supplier))}</span>
       <span class="num">${usdc(o.amount)}</span>
@@ -55,7 +56,7 @@ function book(orders, selected) {
     .join('');
   return `
   <div class="card book">
-    <div class="card-h"><b>Order book</b><span class="hint">Checks: invoice · count · approval · amount · hold</span></div>
+    <div class="card-h"><b>Order book</b><span class="hint">Click an order to go to its next step</span></div>
     <div class="row head"><span>#</span><span>Supplier</span><span>USDC</span><span>Checks</span><span>Status</span></div>
     ${rows}
   </div>`;
@@ -111,8 +112,9 @@ function agentCard(state, o) {
   </div>`;
 }
 
-function feed(events, explorer) {
-  if (!events.length) return '<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">No escrow events in the last few days.</p></div>';
+function feed(events, explorer, err, loaded) {
+  if (!events.length && err) return `<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">Couldn’t read events from Stellar: <span class="mono">${esc(err)}</span></p></div>`;
+  if (!events.length) return `<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">${loaded ? 'No escrow events in the node’s recent window.' : 'Reading the contract’s events…'}</p></div>`;
   const rows = events
     .slice(0, 12)
     .map(
@@ -137,12 +139,12 @@ export function dashboard(state, { title = 'Dashboard', only = null } = {}) {
     return `${head}<div class="grid"><div class="col">${book(orders, sel?.id)}</div><div class="col side-col">${detail(sel)}</div></div>`;
   }
   if (only === 'agent') {
-    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${feed(state.events, explorer)}</div><div class="col side-col">${detail(sel)}</div></div>`;
+    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div><div class="col side-col">${detail(sel)}</div></div>`;
   }
   return `${head}
     ${kpis(orders)}
     <div class="grid">
-      <div class="col">${book(orders, sel?.id)}${feed(state.events, explorer)}</div>
+      <div class="col">${book(orders, sel?.id)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div>
       <div class="col side-col">${detail(sel)}${agentCard(state, sel)}</div>
     </div>`;
 }

@@ -8,6 +8,7 @@ import { CAST, peoplePage, readPeople } from './people.js';
 import { countsPage, roleOn, sealKey } from './signer.js';
 import { acceptPage, invoicesPage } from './supplier.js';
 import { ROLES, shell } from './shell.js';
+import { nextStep } from './steps.js';
 import { store } from './util.js';
 import * as wallet from './wallet.js';
 
@@ -19,6 +20,8 @@ const signer = createEscrow({ ...TESTNET, sign: wallet.sign });
 const state = {
   orders: [],
   events: [],
+  eventsCursor: null,
+  eventsError: null,
   selected: null,
   error: null,
   loading: true,
@@ -104,7 +107,15 @@ async function load() {
     state.admin = cfg.admin;
     state.nextId = cfg.next_order_id;
     state.agentListed = await reader.isAgent(state.agent).catch(() => false);
-    state.events = await recentEvents(reader.server, TESTNET.escrow).catch(() => []);
+    try {
+      // First load scans the node's window; later loads fetch only what is new.
+      const r = await recentEvents(reader.server, TESTNET.escrow, { from: state.eventsCursor });
+      state.events = [...r.events, ...state.events].slice(0, 30);
+      state.eventsCursor = r.next ?? state.eventsCursor;
+      state.eventsError = null;
+    } catch (e) {
+      state.eventsError = String(e?.message ?? e).slice(0, 140);
+    }
     state.error = null;
     state.updatedAt = Date.now();
     if (state.selected == null) {
@@ -253,7 +264,16 @@ root.addEventListener('click', async (ev) => {
   const row = ev.target.closest('[data-order]');
   const act = ev.target.closest('[data-act]')?.dataset.act;
   if (row && !act) {
-    state.selected = Number(row.dataset.order);
+    const id = Number(row.dataset.order);
+    state.selected = id;
+    const step = row.classList.contains('row') ? nextStep(state.orders.find((o) => o.id === id) ?? {}) : null;
+    if (step) {
+      state.focusOrder = id;
+      // hashchange paints and scrolls to the order's card; same page: fire it ourselves
+      if (location.hash === step.href) window.dispatchEvent(new HashChangeEvent('hashchange'));
+      else location.hash = step.href;
+      return;
+    }
     return paint();
   }
   const d = state.draft;
@@ -401,7 +421,12 @@ root.addEventListener('change', async (ev) => {
   if (!file) return;
   if (t.dataset.invFile) {
     const o = state.orders.find((x) => x.id === Number(t.dataset.invFile));
-    state.invCheck[o.id] = (await sha256Hex(await file.arrayBuffer())) === o.invoice.invoice_hash;
+    try {
+      const match = (await sha256Hex(await file.arrayBuffer())) === o.invoice.invoice_hash;
+      state.invCheck[o.id] = { match, name: file.name };
+    } catch (e) {
+      state.invCheck[o.id] = { error: `Couldn’t read ${file.name}. Copy it to Downloads and pick it there.` };
+    }
     return paint();
   }
   if (t.dataset.sealFile) {
@@ -426,7 +451,12 @@ window.addEventListener('hashchange', () => {
   if (route().page === 'people' && !state.people) loadPeople();
   if (route().page === 'new' && state.draft.step === 3) dryRun();
   paint();
-  window.scrollTo(0, 0);
+  const card = state.focusOrder != null && document.getElementById(`order-${state.focusOrder}`);
+  if (card) {
+    card.scrollIntoView({ block: 'center' });
+    card.classList.add('focus');
+  } else window.scrollTo(0, 0);
+  state.focusOrder = null;
 });
 
 paint();

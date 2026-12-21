@@ -40,37 +40,46 @@ export function describeEvent(e) {
 }
 
 /**
- * The newest escrow events the RPC still holds, newest first.
- * RPC nodes keep a limited window of ledgers (often a day or a few), and refuse a start outside
- * it, so the start is clamped to the oldest ledger the node holds. Events come oldest first, so
- * this pages forward and keeps the last `keep`.
+ * Escrow events the RPC node still holds, newest first, plus a cursor to continue from.
+ *
+ * Nodes keep a limited window of ledgers and refuse a start outside it, so the start is clamped
+ * to the oldest ledger the node holds. Each request scans only a slice of ledgers, so a page can
+ * come back empty while later ledgers still hold events: this keeps paging until the cursor stops
+ * moving. Pass `from` (a previous `next`) to fetch only what is new since then.
  */
-export async function recentEvents(server, contractId, { ledgers = 120_000, keep = 30, pageSize = 100, maxPages = 20 } = {}) {
-  const latest = await server.getLatestLedger();
-  let oldest = 1;
-  try {
-    const h = await server.getHealth();
-    if (h?.oldestLedger) oldest = Number(h.oldestLedger);
-  } catch {
-    /* older nodes: fall back to the error message below */
-  }
+export async function recentEvents(server, contractId, { from = null, ledgers = 120_000, keep = 30, pageSize = 100, maxPages = 40 } = {}) {
   const filters = [{ type: 'contract', contractIds: [contractId] }];
-  let startLedger = Math.max(oldest, latest.sequence - ledgers);
   let res;
-  try {
-    res = await server.getEvents({ startLedger, filters, limit: pageSize });
-  } catch (e) {
-    // "startLedger must be between the oldest ledger: 123 and the latest ledger: 456"
-    const m = String(e?.message ?? e).match(/oldest ledger:?\s*(\d+)/i);
-    if (!m) throw e;
-    startLedger = Number(m[1]) + 1;
-    res = await server.getEvents({ startLedger, filters, limit: pageSize });
+  if (from) {
+    res = await server.getEvents({ cursor: from, filters, limit: pageSize });
+  } else {
+    const latest = await server.getLatestLedger();
+    let oldest = 1;
+    try {
+      const h = await server.getHealth();
+      if (h?.oldestLedger) oldest = Number(h.oldestLedger);
+    } catch {
+      /* older nodes: fall back to the error message below */
+    }
+    let startLedger = Math.max(oldest + 1, latest.sequence - ledgers);
+    try {
+      res = await server.getEvents({ startLedger, filters, limit: pageSize });
+    } catch (e) {
+      // "startLedger must be between the oldest ledger: 123 and the latest ledger: 456"
+      const m = String(e?.message ?? e).match(/oldest ledger:?\s*(\d+)/i);
+      if (!m) throw e;
+      startLedger = Number(m[1]) + 1;
+      res = await server.getEvents({ startLedger, filters, limit: pageSize });
+    }
   }
   let all = res.events ?? [];
-  for (let page = 1; page < maxPages && (res.events ?? []).length === pageSize && res.cursor; page += 1) {
+  let cursor = res.cursor ?? from;
+  for (let page = 1; page < maxPages && res.cursor; page += 1) {
     res = await server.getEvents({ cursor: res.cursor, filters, limit: pageSize });
     all = all.concat(res.events ?? []);
     if (all.length > keep * 4) all = all.slice(-keep * 2);
+    if (!res.cursor || res.cursor === cursor) break;
+    cursor = res.cursor;
   }
-  return all.slice(-keep).map(describeEvent).reverse();
+  return { events: all.slice(-keep).map(describeEvent).reverse(), next: cursor };
 }
