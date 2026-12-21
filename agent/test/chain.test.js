@@ -30,7 +30,7 @@ test('without a secret the client reads and refuses to sign', async () => {
   };
   const chain = createChain({
     passphrase: 'Test SDF Network ; September 2015',
-    escrow: 'CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV',
+    escrow: 'CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX',
     agentAddress: kp.publicKey(), agentSecret: null, server, rpcUrl: 'https://x',
   });
   assert.equal(chain.canSign, false);
@@ -49,7 +49,7 @@ test('a contract refusal in simulation is thrown before anything is sent', async
   };
   const chain = createChain({
     passphrase: 'Test SDF Network ; September 2015',
-    escrow: 'CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV',
+    escrow: 'CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX',
     agentSecret: kp.secret(), server, rpcUrl: 'https://x',
   });
   assert.equal(chain.me, kp.publicKey());

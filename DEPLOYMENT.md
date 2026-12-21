@@ -4,8 +4,9 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 | What | Value |
 | --- | --- |
-| Escrow contract | [`CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV`](https://stellar.expert/explorer/testnet/contract/CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV) |
-| Wasm hash | `cb928b8d3ca1b8422a18a69a681c5f8aed5a7cc3cdddd3cfa3276daa983faf1d` (built with stellar-cli 30.1.0, soroban-sdk 30.1.0) |
+| Escrow contract (current) | [`CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX`](https://stellar.expert/explorer/testnet/contract/CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX) |
+| Wasm hash | `fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70` (stellar-cli 30.1.0, soroban-sdk 30.1.0) |
+| Deployed with `scripts/deploy-testnet.sh` | upload [faa07c05…](https://stellar.expert/explorer/testnet/tx/faa07c054b8c0dd88a7c876c568859e68c6703b86b2e995f7e3cc82141dc48d1) · deploy [a9a28c0a…](https://stellar.expert/explorer/testnet/tx/a9a28c0a326e1b170d86f8df0076b12df6ceb35b41b5ea2a57760355a12c0dae) · setup [e9b96ef7…](https://stellar.expert/explorer/testnet/tx/e9b96ef708aad8ad02dedee3489ed9a8d738232f57221a5b79f10fbe5655b9dd) |
 | Token | Circle testnet USDC via its Stellar Asset Contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Hold on new payout accounts | 60 s on testnet (24 h with the `mainnet` feature) |
 
@@ -24,6 +25,10 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 **Each side picks its own counter.** The buyer lists its receiver in `setup`. The supplier names its rep when it accepts the order. The contract refuses a buyer that tries to list a supplier rep (`BadOrderSigners`), and a rep that belongs to the buyer's side (`BadRep`). A supplier that delivers in person names itself.
 
 **Whoever pays never confirms their own delivery.** A company gives counting to a receiver. A solo buyer uses a second key of its own.
+
+## The first escrow
+
+Orders #1 to #3 ran on the first deployment, [`CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV`](https://stellar.expert/explorer/testnet/contract/CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV) (wasm `cb928b8d3ca1b8422a18a69a681c5f8aed5a7cc3cdddd3cfa3276daa983faf1d`). The current escrow keeps the same payment rules and adds one thing: every order carries a title of 1 to 64 bytes, so everyone named on it knows what it is for. The payment checks never read the title. The transactions below are on the first escrow.
 
 ## Order #1: the full path
 
