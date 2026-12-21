@@ -1,0 +1,18 @@
+# Judge mode, unattended: every 6 hours a fresh cast deploys its own escrow from the live
+# escrow's code on Stellar testnet, plays one whole order and tries five cheats. No secrets:
+# every run makes new accounts and its own test dollar. Fails if a step breaks or a cheat gets in.
+name: live
+on:
+  schedule: [{ cron: "23 */6 * * *" }]
+  workflow_dispatch:
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: core } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: One whole order and five cheats on testnet
+        run: npm run tour

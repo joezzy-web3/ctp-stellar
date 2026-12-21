@@ -56,12 +56,12 @@ export const ROLES = {
   },
   judge: {
     name: 'Judge mode',
-    line: 'Try to fool the agent. Real contract checks; nothing is sent.',
-    nav: [['', 'Dashboard', 0, 'dashboard'], ['attacks', 'Attacks', true, 'shield']],
+    line: 'One button, a whole order on testnet, five ways to cheat.',
+    nav: [['', 'Live tour', 0, 'shield']],
     guide: [
-      ['Pick an attack', 'Double invoice, wrong amount, skip a count.'],
-      ['Run it', 'The real contract answers, as a simulation.'],
-      ['Read why', 'In plain words, with the error code.'],
+      ['Press run', 'A fresh cast and its own escrow, made for this run.'],
+      ['Watch', 'Each step lands on testnet, with its link.'],
+      ['Cheats refused', 'The contract names the check each one fails.'],
     ],
   },
 };
@@ -93,7 +93,7 @@ export function walletRoles(state) {
 function roleCard(state, route) {
   const r = ROLES[route.role];
   const w = state.wallet;
-  let who = 'Not connected';
+  let who = route.role === 'judge' ? 'No wallet needed' : 'Not connected';
   let note = '';
   if (w.address) {
     who = short(w.address);

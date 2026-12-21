@@ -16,7 +16,8 @@ test('five checks follow the hold codes; a paid order passes all', () => {
   assert.equal(statusOf(o, { verdict: 2, codes: [5] }), 'Held');
   assert.equal(statusOf(o, { verdict: 1, codes: [] }), 'Ready to pay');
   assert.ok(checksFor({ paid: true }, null).every((x) => x.ok));
-  assert.deepEqual(checksFor(o, { verdict: 2, codes: [2, 6] }).map((x) => x.ok), [true, false, true, true, false]);
+  const approved = { ...o, invoice: { invoice_hash: 'aa', amount: '1' }, supplier_approval: { invoice_hash: 'aa', amount: '1' } };
+  assert.deepEqual(checksFor(approved, { verdict: 2, codes: [2, 6] }).map((x) => x.ok), [true, false, true, true, false]);
 });
 
 test('invoices and amounts', () => {
@@ -127,4 +128,16 @@ test('titles: the byte limit matches the contract, counting UTF-8 bytes', async 
   assert.equal(titleBytes('Rice x10'), 8);
   assert.equal(titleBytes('Garri ₦'), 9);
   assert.match(contractError('Error(Contract, #43)').words, /title/);
+});
+
+test('checks: no invoice means approval and amount have not passed yet', async () => {
+  const { checksFor } = await import('../src/index.js');
+  const ok = (o, p) => Object.fromEntries(checksFor(o, p).map((c) => [c.key, c.ok]));
+  const noInv = ok({ paid: false, invoice: null, supplier_approval: null }, { codes: [1] });
+  assert.deepEqual(noInv, { invoice: false, count: true, approval: false, amount: false, hold: true });
+  const inv = { invoice_hash: 'aa', amount: '5' };
+  const approved = ok({ paid: false, invoice: inv, supplier_approval: { invoice_hash: 'aa', amount: '5' } }, { codes: [] });
+  assert.equal(approved.approval, true);
+  const other = ok({ paid: false, invoice: inv, supplier_approval: { invoice_hash: 'bb', amount: '5' } }, { codes: [5] });
+  assert.equal(other.approval, false);
 });
