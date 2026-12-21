@@ -320,6 +320,13 @@ root.addEventListener('click', async (ev) => {
       state.inputs[`rep-${o.id}`] = CAST.rep;
       return paint();
     }
+    case 'rep-self': {
+      // The supplier counts for itself at the gate: its own address is a valid rep.
+      const o = orderOf(ev);
+      state.inputs[`rep-${o.id}`] = o.supplier;
+      state.notes[`accept-${o.id}`] = { kind: 'ok', text: 'You’ll count at the gate yourself, under Delivery signer → My counts.' };
+      return paint();
+    }
     case 'accept': {
       const o = orderOf(ev);
       const rep = String(state.inputs[`rep-${o.id}`] ?? '').trim();

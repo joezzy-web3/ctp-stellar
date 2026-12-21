@@ -47,7 +47,8 @@ export function acceptPage(state) {
       </ul>
       <label class="fld"><span>Your rep</span>
         <input id="rep-${o.id}" data-in="rep-${o.id}" class="mono" spellcheck="false" autocomplete="off" placeholder="G…" value="${esc(rep)}">
-        <small>Counts for you at the gate. Not the buyer, its counters, the referee or the agent. Delivering yourself? Name your own address. <button type="button" class="link" data-act="rep-example" data-order="${o.id}">Use example</button></small>
+        <small>Counts for you at the gate. Not the buyer, its counters, the referee or the agent.</small>
+        <span class="rep-acts"><button type="button" class="btn line sm" data-act="rep-self" data-order="${o.id}">I’m delivering it myself</button><button type="button" class="link" data-act="rep-example" data-order="${o.id}">Use example rep</button></span>
       </label>
       ${note(state, `accept-${o.id}`)}
       ${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}

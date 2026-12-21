@@ -85,7 +85,7 @@ export function walletRoles(state) {
   const out = [];
   if (state.admin && w.address === state.admin) out.push('buyer');
   if (w.supplier) out.push('supplier');
-  if (w.role) out.push('signer');
+  if (w.role || state.orders.some((o) => o.rep === w.address && !o.paid)) out.push('signer');
   if (w.address === state.agent) out.push('agent');
   return out;
 }
