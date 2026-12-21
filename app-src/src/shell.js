@@ -1,0 +1,152 @@
+// The frame around every page: role tabs, the testnet banner, the role's guide, the role card.
+import { ROLE } from '@ctp/core';
+import { esc, short } from './util.js';
+
+export const ROLES = {
+  buyer: {
+    name: 'Buyer',
+    line: 'Orders and the money. Only the buyer’s wallet signs here.',
+    nav: [['', 'Dashboard'], ['new', 'New order'], ['orders', 'Orders'], ['people', 'People']],
+    guide: [
+      ['Create an order', 'Supplier, lines, who counts. Your wallet stays shut until Review.'],
+      ['Sign once', 'The total locks in the escrow.'],
+      ['Watch it clear', 'Five checks. The agent asks; the contract decides.'],
+    ],
+  },
+  signer: {
+    name: 'Delivery signer',
+    line: 'Count what arrived. Your number stays sealed until both are in.',
+    nav: [['', 'Dashboard'], ['counts', 'My counts', true]],
+    guide: [
+      ['Count', 'Seal your number. Nobody can read it.'],
+      ['Unseal', 'Once both seals are in.'],
+      ['Compared', 'The contract checks the counts match.'],
+    ],
+  },
+  supplier: {
+    name: 'Supplier',
+    line: 'Accept orders, name your rep, approve your invoice.',
+    nav: [['', 'Dashboard'], ['accept', 'To accept', true], ['invoices', 'Invoices', true]],
+    guide: [
+      ['Accept', 'Agree the date and name who counts for you.'],
+      ['Deliver', 'The agent submits your invoice.'],
+      ['Approve', 'Your approval is one of the five checks.'],
+    ],
+  },
+  agent: {
+    name: 'Agent',
+    line: 'Submits invoices and asks to pay. It can’t overrule a check.',
+    nav: [['', 'Agent']],
+    guide: [
+      ['Reads', 'Orders and invoice files, on its own.'],
+      ['Asks', 'Submits the invoice, then asks to pay.'],
+      ['Can’t overrule', 'A failed check means nothing moves.'],
+    ],
+  },
+  referee: {
+    name: 'Referee',
+    line: 'Rules only when the counts disagree.',
+    nav: [['', 'Dashboard'], ['disputes', 'Disputes', true]],
+    guide: [
+      ['Mismatch', 'The counts disagree, so the order holds.'],
+      ['Recount', 'One recount first.'],
+      ['Rule', 'Pay, part-pay or refund.'],
+    ],
+  },
+  judge: {
+    name: 'Judge mode',
+    line: 'Try to fool the agent. Real contract checks; nothing is sent.',
+    nav: [['', 'Dashboard'], ['attacks', 'Attacks', true]],
+    guide: [
+      ['Pick an attack', 'Double invoice, wrong amount, skip a count.'],
+      ['Run it', 'The real contract answers, as a simulation.'],
+      ['Read why', 'In plain words, with the error code.'],
+    ],
+  },
+};
+
+function tabs(role) {
+  return Object.entries(ROLES)
+    .map(([k, r]) => `<a href="#/${k}" class="tab${k === role ? ' on' : ''}"${k === role ? ' aria-current="page"' : ''}>${esc(r.name)}</a>`)
+    .join('');
+}
+
+function walletButton(w) {
+  if (w.busy) return '<button type="button" class="btn line" disabled>Opening Freighter…</button>';
+  if (!w.address) return '<button type="button" class="btn line" data-act="connect">Connect wallet</button>';
+  return `<button type="button" class="btn line mono" data-act="connect" title="Connected with Freighter">${esc(short(w.address))}</button>`;
+}
+
+/** Who the connected wallet is on this escrow, in a few words. */
+export function walletRoles(state) {
+  const w = state.wallet;
+  if (!w.address) return [];
+  const out = [];
+  if (state.admin && w.address === state.admin) out.push('buyer');
+  if (w.supplier) out.push('supplier');
+  if (w.role) out.push('signer');
+  if (w.address === state.agent) out.push('agent');
+  return out;
+}
+
+function roleCard(state, route) {
+  const r = ROLES[route.role];
+  const w = state.wallet;
+  let who = 'Not connected';
+  let note = '';
+  if (w.address) {
+    who = short(w.address);
+    const mine = walletRoles(state);
+    const label = w.role ? ROLE[w.role] : null;
+    if (!w.onTestnet) note = '<p class="rc-note warn">Freighter is not on Testnet. Switch it in Freighter’s settings.</p>';
+    else if (mine.includes(route.role)) note = `<p class="rc-note ok">This wallet is the ${esc(label && route.role === 'signer' ? label.toLowerCase() : r.name.toLowerCase())} here.</p>`;
+    else if (['buyer', 'supplier', 'signer'].includes(route.role))
+      note = `<p class="rc-note">This wallet isn’t the ${esc(r.name.toLowerCase())} on this escrow${label ? `; it’s a ${esc(label.toLowerCase())}` : ''}. You can look; signing needs the right wallet.</p>`;
+  }
+  const nav = r.nav
+    .map(([page, label, soon]) => {
+      if (soon) return `<span class="soon">${esc(label)}</span>`;
+      const on = (route.page || '') === page;
+      return `<a href="#/${route.role}${page ? '/' + page : ''}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+    })
+    .join('');
+  return `
+  <aside class="rc">
+    <div class="rc-h"><span class="av">${esc(r.name[0])}</span><div><b>${esc(r.name)}</b><span class="mono">${esc(who)}</span></div></div>
+    ${note}
+    <nav aria-label="${esc(r.name)}">${nav}</nav>
+    <a class="rc-esc" href="${esc(state.explorer)}/contract/${esc(state.escrow)}" target="_blank" rel="noopener">Escrow <span class="mono">${esc(short(state.escrow))}</span> ↗</a>
+  </aside>`;
+}
+
+function guide(state, role) {
+  const r = ROLES[role];
+  if (state.guideHidden) {
+    return `<section class="guide slim"><b>${esc(r.name)}</b><span>${esc(r.line)}</span><button type="button" class="link" data-act="guide">Show the guide</button></section>`;
+  }
+  return `
+  <section class="guide">
+    <div class="g-h"><b>${esc(r.name)}</b><span>${esc(r.line)}</span><button type="button" class="link" data-act="guide">Hide the guide</button></div>
+    <ol>${r.guide.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>
+  </section>`;
+}
+
+export function shell(state, route, content) {
+  const w = state.wallet;
+  const flash = state.flash ? `<div class="flash ${esc(state.flash.kind)}" role="status">${esc(state.flash.text)}${state.flash.href ? ` <a href="${esc(state.flash.href)}" target="_blank" rel="noopener">Get Freighter ↗</a>` : ''}<button type="button" class="link" data-act="flash-x" aria-label="Dismiss">×</button></div>` : '';
+  return `
+  <div class="wrap">
+    <header class="bar">
+      <a class="brand" href="/"><i class="flag"></i>Clear to Pay</a>
+      <nav class="tabs" aria-label="Roles">${tabs(route.role)}</nav>
+      ${walletButton(w)}
+    </header>
+    <div class="banner"><b>Testnet escrow</b> Test accounts and test USDC. Nothing here is real money.</div>
+    ${flash}
+    ${guide(state, route.role)}
+    <div class="body">
+      ${roleCard(state, route)}
+      <main class="main">${content}</main>
+    </div>
+  </div>`;
+}

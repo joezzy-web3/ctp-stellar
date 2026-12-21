@@ -1,11 +1,8 @@
-// Pure rendering: state in, HTML out. Every value from the chain is escaped.
-import { CODES, unitsToUsdc } from '@ctp/core';
+// The live dashboard: orders, the five checks and the agent, read straight from the chain.
+import { CODES } from '@ctp/core';
+import { USDC_ICON, esc, short, usdc } from './util.js';
 
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '—');
-const usdc = (u) => unitsToUsdc(u ?? '0');
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
-const USDC_ICON = '<img src="/assets/usdc.svg" alt="" class="tok">';
 
 const STATUS_STYLE = {
   Paid: 'ok',
@@ -110,7 +107,6 @@ function agentCard(state, o) {
   <div class="card agent">
     <div class="agent-h"><span class="mark"><i class="flag"></i></span><div><b>Agent</b><span>${esc(short(state.agent))} · ${state.agentListed ? 'listed by the buyer' : 'not listed'}</span></div></div>
     <p class="bubble">${esc(agentLine(o))}</p>
-    <a class="btn ghost" href="#judge" aria-disabled="true">Run the agent · soon</a>
   </div>`;
 }
 
@@ -125,30 +121,27 @@ function feed(events, explorer) {
   return `<div class="card"><div class="card-h"><b>Activity</b><span class="hint">from the contract’s own events</span></div><ul class="feed">${rows}</ul></div>`;
 }
 
-export function render(state) {
-  const { orders, selected, error, loading, updatedAt, explorer, escrow } = state;
+export function liveStatus({ error, loading, updatedAt }) {
+  if (error) return '<span class="live err">Can’t reach Stellar · retrying</span>';
+  const t = updatedAt ? ` · ${new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '';
+  return `<span class="live"><i></i>${loading && !updatedAt ? 'Reading the chain…' : `Live · testnet${t}`}</span>`;
+}
+
+/** `only` narrows the page: 'orders' shows the book and the detail without the KPIs and agent. */
+export function dashboard(state, { title = 'Dashboard', only = null } = {}) {
+  const { orders, selected, explorer } = state;
   const sel = orders.find((o) => o.id === selected) ?? orders[orders.length - 1];
-  const status = error
-    ? `<span class="live err">Can’t reach Stellar · retrying</span>`
-    : `<span class="live"><i></i>${loading && !updatedAt ? 'Reading the chain…' : `Live · testnet${updatedAt ? ` · ${new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}`}</span>`;
-  return `
-  <aside class="side">
-    <a class="brand" href="/"><i class="flag"></i>Clear to Pay</a>
-    <nav aria-label="Console">
-      <a class="on" href="#orders">Orders</a>
-      <span class="soon">Inbox</span>
-      <span class="soon">People</span>
-      <span class="soon">Receipts</span>
-      <span class="soon">Judge mode</span>
-    </nav>
-    <a class="escrow" href="${esc(explorer)}/contract/${esc(escrow)}" target="_blank" rel="noopener">Escrow <span class="mono">${esc(short(escrow))}</span><br>Stellar testnet ↗</a>
-  </aside>
-  <main id="orders">
-    <header class="top"><h1>Orders</h1><div class="top-r">${status}<button type="button" class="btn line" data-refresh>Refresh</button></div></header>
+  const head = `<header class="top"><h1>${esc(title)}</h1><div class="top-r">${liveStatus(state)}<button type="button" class="btn line" data-act="refresh">Refresh</button></div></header>`;
+  if (only === 'orders') {
+    return `${head}<div class="grid"><div class="col">${book(orders, sel?.id)}</div><div class="col side-col">${detail(sel)}</div></div>`;
+  }
+  if (only === 'agent') {
+    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${feed(state.events, explorer)}</div><div class="col side-col">${detail(sel)}</div></div>`;
+  }
+  return `${head}
     ${kpis(orders)}
     <div class="grid">
       <div class="col">${book(orders, sel?.id)}${feed(state.events, explorer)}</div>
       <div class="col side-col">${detail(sel)}${agentCard(state, sel)}</div>
-    </div>
-  </main>`;
+    </div>`;
 }

@@ -24,6 +24,31 @@ export const arg = {
   },
 };
 
+/**
+ * NewOrder as the contract reads it: a map with symbol keys in sorted order.
+ * An absent approver is Option::None, which is a void value.
+ */
+arg.newOrder = (p) => {
+  const fields = {
+    agent: arg.address(p.agent),
+    amount: arg.i128(p.amount),
+    approver: p.approver ? arg.address(p.approver) : xdr.ScVal.scvVoid(),
+    expected_qty: arg.u64(p.expected_qty),
+    invoice_by: arg.u64(p.invoice_by),
+    receiver: arg.address(p.receiver),
+    referee: arg.address(p.referee),
+    supplier: arg.address(p.supplier),
+  };
+  return xdr.ScVal.scvMap(
+    Object.keys(fields)
+      .sort()
+      .map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: fields[k] })),
+  );
+};
+
+/** Role numbers as the contract stores them. */
+export const ROLE = { 1: 'Receiver', 2: 'Approver', 3: 'Supplier rep' };
+
 /** The contract's Option-like slots come back as ['None'] or ['Some', value]. */
 export const slot = (v) => (Array.isArray(v) && v[0] === 'Some' ? v[1] : null);
 const hex = (b) => (b && typeof b !== 'string' ? Buffer.from(b).toString('hex') : b);
@@ -112,6 +137,25 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     },
     async isAgent(a) {
       return Boolean(await read('is_agent', [arg.address(a)]));
+    },
+    /** 1 Receiver, 2 Approver, 3 Supplier rep, or null for an account with no role. */
+    async signerRole(a) {
+      const r = await read('get_signer', [arg.address(a)]);
+      return r == null ? null : Number(r);
+    },
+    /** The registered supplier record, or null when the account isn't a supplier here. */
+    async supplier(a) {
+      try {
+        const s = await read('get_supplier', [arg.address(a)]);
+        return { payout: s.payout, payout_set_at: Number(s.payout_set_at) };
+      } catch (e) {
+        if (/#5\b/.test(String(e?.message ?? e))) return null;
+        throw e;
+      }
+    },
+    /** Buyer only (the escrow admin). Locks `amount` from the buyer into the escrow. */
+    async createOrder(p, from) {
+      return write('create_order', [arg.newOrder(p)], from);
     },
     async getOrder(id) {
       return normalizeOrder(id, await read('get_order', [arg.u64(id)]));

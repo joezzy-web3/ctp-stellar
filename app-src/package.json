@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ctp/core": "file:../core",
+    "@stellar/freighter-api": "6.0.2",
     "@stellar/stellar-sdk": "17.5.0",
     "buffer": "6.0.3"
   },

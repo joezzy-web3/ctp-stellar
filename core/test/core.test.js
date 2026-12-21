@@ -52,3 +52,21 @@ test('reads simulate, writes need a signer, attacks can be simulated without sen
   await assert.rejects(esc.write('submit_invoice', [], TESTNET.readAccount), /read-only/);
   assert.equal(sent, false);
 });
+
+test('NewOrder encodes as a sorted symbol map; no approver is void; a whole call serializes', async () => {
+  const { arg } = await import('../src/index.js');
+  const { Contract, TransactionBuilder, Account } = await import('@stellar/stellar-sdk');
+  const a = 'GD4ZH3A774JP4BF35GA5PLJEW5JCSLSNQ3O5M7SWFA77REQ7MT3M3DAS';
+  const base = { supplier: a, receiver: a, referee: a, agent: a, amount: '100000000', expected_qty: 10, invoice_by: 1800000000 };
+  const j = JSON.parse(JSON.stringify(arg.newOrder({ ...base, approver: null })));
+  assert.deepEqual(j.map.map((e) => e.key.symbol), ['agent', 'amount', 'approver', 'expected_qty', 'invoice_by', 'receiver', 'referee', 'supplier']);
+  assert.equal(j.map[2].val, 'void');
+  const k = JSON.parse(JSON.stringify(arg.newOrder({ ...base, approver: a })));
+  assert.equal(k.map[2].val.address, a);
+  const tx = new TransactionBuilder(new Account(a, '1'), { fee: '100', networkPassphrase: TESTNET.passphrase })
+    .addOperation(new Contract(TESTNET.escrow).call('create_order', arg.newOrder({ ...base, approver: a })))
+    .setTimeout(60)
+    .build();
+  const back = TransactionBuilder.fromXDR(tx.toXDR(), TESTNET.passphrase);
+  assert.equal(back.toXDR(), tx.toXDR());
+});
