@@ -2,10 +2,12 @@
 // Varial (formerly Freighter). No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
 import { Asset } from '@stellar/stellar-sdk';
-import { TESTNET, arg, checksFor, runTour, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
+import { TESTNET, arg, checksFor, deployEscrow, isTemplateEscrow, runTour, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
+import { roleDashboard } from './roledash.js';
 import { judgePage } from './judge.js';
+import { SETUP_EXAMPLE, escrowsPage, rememberEscrow, shareLink } from './escrows.js';
 import { CAST, peoplePage, readPeople } from './people.js';
 import { countsPage, roleOn, sealKey } from './signer.js';
 import { acceptPage, invoicesPage } from './supplier.js';
@@ -16,8 +18,11 @@ import * as wallet from './wallet.js';
 
 globalThis.Buffer ??= Buffer;
 
-const reader = createEscrow({ ...TESTNET });
-const signer = createEscrow({ ...TESTNET, sign: wallet.sign });
+// Which escrow is open: ?escrow=C… in the link, else the last one opened here, else the demo.
+const fromLink = new URLSearchParams(location.search).get('escrow');
+const startEscrow = [fromLink, store.get('ctp.stellar.escrow.open')].find((e) => e && /^C[A-Z2-7]{55}$/.test(e)) ?? TESTNET.escrow;
+let reader = createEscrow({ ...TESTNET, escrow: startEscrow });
+let signer = createEscrow({ ...TESTNET, escrow: startEscrow, sign: wallet.sign });
 
 const state = {
   orders: [],
@@ -29,7 +34,9 @@ const state = {
   loading: true,
   updatedAt: null,
   explorer: TESTNET.explorer,
-  escrow: TESTNET.escrow,
+  escrow: startEscrow,
+  demoEscrow: TESTNET.escrow,
+  escrowInfo: null,
   agent: TESTNET.readAccount,
   agentListed: false,
   admin: null,
@@ -66,10 +73,12 @@ function paint() {
   if (r.role === 'buyer' && r.page === 'new') content = buyerNew(state);
   else if (r.role === 'buyer' && r.page === 'orders') content = dashboard(state, { title: 'Orders', only: 'orders' });
   else if (r.role === 'buyer' && r.page === 'people') content = peoplePage(state);
+  else if (r.page === 'escrows') content = escrowsPage(state);
   else if (r.role === 'supplier' && r.page === 'accept') content = acceptPage(state);
   else if (r.role === 'supplier' && r.page === 'invoices') content = invoicesPage(state);
   else if (r.role === 'signer' && r.page === 'counts') content = countsPage(state);
   else if (r.role === 'judge') content = judgePage(state);
+  else if (['supplier', 'signer', 'referee'].includes(r.role) && !r.page) content = roleDashboard(state, r.role);
   else if (r.role === 'agent') content = dashboard(state, { title: 'Agent', only: 'agent' });
   else content = dashboard(state);
   // Keep the caret where it was if a field had focus (repaints happen on clicks and chain reads).
@@ -112,6 +121,13 @@ async function load() {
     );
     const cfg = await reader.config();
     state.admin = cfg.admin;
+    if (!state.escrowInfo || state.escrowInfo.id !== state.escrow) {
+      state.escrowInfo = { id: state.escrow, admin: cfg.admin, template: null };
+      isTemplateEscrow(reader.server, state.escrow).then((t) => {
+        if (state.escrowInfo?.id === state.escrow) state.escrowInfo.template = t;
+        paint();
+      });
+    }
     state.nextId = cfg.next_order_id;
     state.agentListed = await reader.isAgent(state.agent).catch(() => false);
     if (TESTNET.earnAddress) {
@@ -120,7 +136,7 @@ async function load() {
     }
     try {
       // First load scans the node's window; later loads fetch only what is new.
-      const r = await recentEvents(reader.server, TESTNET.escrow, { from: state.eventsCursor });
+      const r = await recentEvents(reader.server, state.escrow, { from: state.eventsCursor });
       state.events = [...r.events, ...state.events].slice(0, 30);
       state.eventsCursor = r.next ?? state.eventsCursor;
       state.eventsError = null;
@@ -229,6 +245,23 @@ async function signOrder() {
   }
 }
 
+/** Opens another escrow: new reader and signer, a fresh read, the link updated to share. */
+function switchEscrow(id) {
+  if (!/^C[A-Z2-7]{55}$/.test(id)) return;
+  reader = createEscrow({ ...TESTNET, escrow: id });
+  signer = createEscrow({ ...TESTNET, escrow: id, sign: wallet.sign });
+  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, people: null, admin: null, notes: {} });
+  store.set('ctp.stellar.escrow.open', id);
+  const u = new URL(location.href);
+  if (id === TESTNET.escrow) u.searchParams.delete('escrow');
+  else u.searchParams.set('escrow', id);
+  history.replaceState(null, '', u);
+  state.flash = { kind: 'ok', text: id === TESTNET.escrow ? 'Opened the demo escrow.' : `Opened escrow ${id.slice(0, 4)}…${id.slice(-4)}.` };
+  paint();
+  load();
+  if (state.wallet.address) readWallet(state.wallet).then(paint);
+}
+
 /** Runs one signed call for an order card; the result shows on that card. */
 async function run(key, fn, okText) {
   state.busy = key;
@@ -311,7 +344,7 @@ root.addEventListener('click', async (ev) => {
   if (row && !act) {
     const id = Number(row.dataset.order);
     state.selected = id;
-    const step = row.classList.contains('row') ? nextStep(state.orders.find((o) => o.id === id) ?? {}) : null;
+    const step = row.classList.contains('row') || row.dataset.go ? nextStep(state.orders.find((o) => o.id === id) ?? {}) : null;
     if (step) {
       state.focusOrder = id;
       // hashchange paints and scrolls to the order's card; same page: fire it ourselves
@@ -439,6 +472,60 @@ root.addEventListener('click', async (ev) => {
       const seal = store.get(sealKey(state.escrow, o.id, o.recounts, state.wallet.address));
       if (seal) download(`seal-order-${o.id}-${state.wallet.address.slice(0, 6)}.json`, JSON.stringify(seal, null, 2));
       return;
+    }
+    case 'switch-escrow':
+      return switchEscrow(ev.target.closest('[data-id]').dataset.id);
+    case 'open-escrow': {
+      const id = String(state.inputs['esc-open'] ?? '').trim();
+      if (!/^C[A-Z2-7]{55}$/.test(id)) {
+        state.flash = { kind: 'warn', text: 'That isn’t a contract address (it starts with C, 56 characters).' };
+        return paint();
+      }
+      rememberEscrow(id, 'Opened by address');
+      return switchEscrow(id);
+    }
+    case 'copy-link':
+      try {
+        await navigator.clipboard.writeText(shareLink(state.escrow));
+        state.flash = { kind: 'ok', text: 'Share link copied.' };
+      } catch {
+        state.flash = { kind: 'warn', text: shareLink(state.escrow) };
+      }
+      return paint();
+    case 'deploy-escrow': {
+      state.busy = 'deploy';
+      state.notes.deploy = null;
+      paint();
+      try {
+        const r = await deployEscrow({ admin: state.wallet.address, sign: wallet.sign, server: reader.server });
+        rememberEscrow(r.escrow, String(state.inputs['esc-label'] ?? '').trim() || 'My escrow');
+        state.busy = null;
+        switchEscrow(r.escrow);
+        state.flash = { kind: 'ok', text: 'Your escrow is live. Next: list your receiver, agent and supplier.', href: `${TESTNET.explorer}/tx/${r.hash}`, hrefText: 'See the transaction' };
+        state.notes.setup = null;
+      } catch (e) {
+        state.busy = null;
+        state.notes.deploy = { kind: 'warn', text: /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in Varial. Nothing was sent.' : String(e?.message ?? e).slice(0, 160) };
+      }
+      return paint();
+    }
+    case 'setup-example':
+      Object.assign(state.inputs, SETUP_EXAMPLE);
+      return paint();
+    case 'setup-escrow': {
+      const g = (k) => String(state.inputs[k] ?? '').trim();
+      const isG = (a) => /^G[A-Z2-7]{55}$/.test(a);
+      const receiver = g('su-receiver');
+      const approver = g('su-approver');
+      const agent = g('su-agent');
+      const supplier = g('su-supplier');
+      const bad = !isG(receiver) ? 'the receiver' : approver && !isG(approver) ? 'the approver' : agent && !isG(agent) ? 'the agent' : supplier && !isG(supplier) ? 'the supplier' : null;
+      if (bad) {
+        state.notes.setup = { kind: 'warn', text: `Check ${bad}’s address (starts with G, 56 characters).` };
+        return paint();
+      }
+      const signers = [{ account: receiver, role: 1 }, ...(approver ? [{ account: approver, role: 2 }] : [])];
+      return run('setup', () => signer.write('setup', [arg.signers(signers), arg.addresses(agent ? [agent] : []), arg.addresses(supplier ? [supplier] : [])], state.wallet.address), 'Listed. Your escrow is ready for its first order.');
     }
     case 'tour':
       return startTour();

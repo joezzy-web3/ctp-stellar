@@ -174,3 +174,22 @@ test('buying a pre-clear: a price over the spending cap is refused before anythi
   assert.equal(calls, 1);
   await assert.rejects(buyPreclear({ url: 'https://seller.test/api/preclear', order: 1, secret: null, fetchFn }), /no spending wallet/);
 });
+
+test('setup lists encode as the contract reads them', async () => {
+  const { arg } = await import('../src/index.js');
+  const { Keypair } = await import('@stellar/stellar-sdk');
+  const a = Keypair.random().publicKey();
+  const j = JSON.parse(JSON.stringify(arg.signers([{ account: a, role: 1 }, { account: a, role: 2 }])));
+  assert.equal(j.vec.length, 2);
+  assert.deepEqual(j.vec[1].map.map((e) => e.key.symbol), ['account', 'role']);
+  assert.equal(JSON.parse(JSON.stringify(arg.addresses([a]))).vec.length, 1);
+});
+
+test('escrow code: reads the wasm hash of a deployed escrow', async () => {
+  const { escrowCode, isTemplateEscrow } = await import('../src/index.js');
+  const hash = 'fd'.repeat(32);
+  const server = { getContractInstance: async () => ({ executable: { type: 'contractExecutableWasm', value: Buffer.from(hash, 'hex') } }) };
+  assert.equal(await escrowCode(server, TESTNET.escrow), hash);
+  assert.equal(await isTemplateEscrow(server, TESTNET.escrow, hash), true);
+  assert.equal(await escrowCode(server, 'not-a-contract'), null);
+});

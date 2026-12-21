@@ -249,7 +249,7 @@ function stepReview(d, state) {
   <div class="review">
     <div class="rcol">
       ${sec('Supplier', 0, `<p class="mono big">${esc(short(d.supplier.trim()))}</p><p class="mute">Registered on this escrow</p>`)}
-      ${sec('Order lines', 1, `<p class="rtitle">${esc(titleOf(d))}</p><ul class="rl">${lines}</ul><p class="mute">Deliver to ${esc(d.deliverTo || '—')}</p><p>Latest date for delivery and invoice: <b>${esc(niceDate(d.date))}</b></p>`)}
+      ${sec('Order lines', 1, `${d.titleEdited ? `<p class="rtitle">${esc(titleOf(d))}</p>` : ''}<ul class="rl">${lines}</ul><p class="mute">Deliver to ${esc(d.deliverTo || '—')}</p><p>Latest date for delivery and invoice: <b>${esc(niceDate(d.date))}</b></p>`)}
       ${sec('Who counts', 2, `<ul class="rw">${who('Receiver', d.receiver)}${who('Approver', d.approver)}${who('Referee', d.referee)}${who('Agent', d.agent, '<em>submits the invoice</em>')}</ul>`)}
     </div>
     <aside class="lockp">

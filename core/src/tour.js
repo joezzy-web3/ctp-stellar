@@ -6,9 +6,10 @@
 // the agent's invoice, the supplier's approval, payment. Along the way it tries five ways to cheat;
 // the contract refuses each one and names the check. The keys live only in this run's memory.
 import { Buffer } from 'buffer';
-import { Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from '@stellar/stellar-sdk';
 import { contractError } from './codes.js';
 import { TESTNET, arg, createEscrow } from './escrow.js';
+import './escrows.js';
 import { sealHash } from './seal.js';
 import { buyPreclear } from './x402.js';
 
@@ -97,14 +98,9 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
     return tx.toXDR();
   };
   const esc = createEscrow({ ...net, escrow: escrowId, source: pk('buyer'), sign, server });
-  const signer = (account, role) =>
-    xdr.ScVal.scvMap([
-      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: arg.address(account) }),
-      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('role'), val: nativeToScVal(role, { type: 'u32' }) }),
-    ]);
   r = await esc.write(
     'setup',
-    [xdr.ScVal.scvVec([signer(pk('receiver'), 1)]), xdr.ScVal.scvVec([arg.address(pk('agent'))]), xdr.ScVal.scvVec([arg.address(pk('supplier'))])],
+    [arg.signers([{ account: pk('receiver'), role: 1 }]), arg.addresses([pk('agent')]), arg.addresses([pk('supplier')])],
     pk('buyer'),
   );
   const holdStarted = Date.now();

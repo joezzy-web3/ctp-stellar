@@ -1,6 +1,6 @@
 // The live dashboard: orders, the five checks and the agent, read straight from the chain.
 import { CODES } from '@ctp/core';
-import { nextStep } from './steps.js';
+import { nextStep, waitingOn } from './steps.js';
 import { esc, short, usdc } from './util.js';
 
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
@@ -50,7 +50,7 @@ function book(orders, selected) {
       <span class="otitle">${o.title ? esc(o.title) : `Supplier ${esc(short(o.supplier))}`}</span>
       <span class="num">${usdc(o.amount)}</span>
       ${pips(o)}
-      <span class="st ${STATUS_STYLE[o.status] ?? 'muted'}">${esc(o.status)}</span>
+      <span class="st ${waitingOn(o).kind}">${esc(waitingOn(o).text)}</span>
     </button>`,
     )
     .join('');

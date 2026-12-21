@@ -11,3 +11,19 @@ export function nextStep(o) {
   if (!approvedNow(o)) return { who: 'supplier', href: '#/supplier/invoices', label: 'Supplier approves the invoice' };
   return { who: 'agent', href: '#/agent', label: 'Agent asks the contract to pay' };
 }
+
+/** Who acts next, in a few words, from where the order stands. */
+export function waitingOn(o) {
+  if (o.paid) return { text: 'Paid', kind: 'ok' };
+  if (o.refunded) return { text: 'Refunded', kind: 'muted' };
+  const s = nextStep(o);
+  const words = {
+    'Supplier accepts': 'Waiting for the supplier to accept',
+    'Counters seal their counts': 'Waiting for the blind counts',
+    'Counters unseal': 'Waiting for the counts to be unsealed',
+    'Agent submits the invoice': 'Waiting for the agent’s invoice',
+    'Supplier approves the invoice': 'Waiting for the supplier’s approval',
+    'Agent asks the contract to pay': 'Ready to pay',
+  };
+  return { text: words[s.label] ?? s.label, kind: s.label === 'Agent asks the contract to pay' ? 'ok' : 'hold', who: s.who };
+}

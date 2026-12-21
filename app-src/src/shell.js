@@ -7,7 +7,7 @@ export const ROLES = {
   buyer: {
     name: 'Buyer',
     line: 'Orders and the money. Only the buyer’s wallet signs here.',
-    nav: [['', 'Dashboard', 0, 'dashboard'], ['new', 'New order', 0, 'plus'], ['orders', 'Orders', 0, 'list'], ['people', 'People', 0, 'person']],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['new', 'New order', 0, 'plus'], ['orders', 'Orders', 0, 'list'], ['people', 'People', 0, 'person'], ['escrows', 'Escrows', 0, 'vault']],
     guide: [
       ['Create an order', 'Supplier, lines, who counts. Your wallet stays shut until Review.'],
       ['Sign once', 'The total locks in the escrow.'],
@@ -117,7 +117,7 @@ function roleCard(state, route) {
     <div class="rc-h"><span class="av">${esc(r.name[0])}</span><div><b>${esc(r.name)}</b><span class="mono">${esc(who)}</span></div></div>
     ${note}
     <nav aria-label="${esc(r.name)}">${nav}</nav>
-    <a class="rc-esc" href="${esc(state.explorer)}/contract/${esc(state.escrow)}" target="_blank" rel="noopener">Escrow <span class="mono">${esc(short(state.escrow))}</span> ↗</a>
+    <div class="rc-esc"><a href="${esc(state.explorer)}/contract/${esc(state.escrow)}" target="_blank" rel="noopener">${state.escrow === state.demoEscrow ? 'Demo escrow' : 'Escrow'} <span class="mono">${esc(short(state.escrow))}</span> ↗</a><a class="rc-switch" href="#/${route.role}/escrows">Switch or start one</a></div>
   </aside>`;
 }
 
@@ -143,7 +143,7 @@ export function shell(state, route, content) {
       <nav class="tabs" aria-label="Roles">${tabs(route.role)}</nav>
       ${walletButton(w)}
     </header>
-    <div class="banner"><b>Testnet escrow</b> Test accounts and test USDC. Nothing here is real money.</div>
+    <div class="banner"><b>${state.escrow === state.demoEscrow ? 'Demo escrow' : 'Testnet escrow'}</b> ${state.escrow === state.demoEscrow ? 'Test accounts and test USDC. Nothing here is real money.' : 'Your own escrow on testnet, from the Clear to Pay template.'} <a href="#/buyer/escrows">${state.escrow === state.demoEscrow ? 'Start your own escrow →' : 'Switch →'}</a></div>
     ${flash}
     ${guide(state, route.role)}
     <div class="body">
