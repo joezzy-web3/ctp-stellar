@@ -50,7 +50,7 @@ The same tools for Claude Desktop, Claude Code, or any MCP client:
 ```
 
 Tools: `agent_identity`, `list_orders`, `get_order`, `dry_run_payment`, `list_invoice_files`,
-`read_invoice_file`, `submit_invoice`, `request_payment`.
+`read_invoice_file`, `submit_invoice`, `request_payment`, `buy_preclear`.
 
 ## What it keeps
 
