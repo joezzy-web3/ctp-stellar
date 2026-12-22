@@ -78,7 +78,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
   const fb = await fetchFn(`${net.friendbot}?addr=${pk('buyer')}`);
   if (!fb.ok) throw new Error('Friendbot did not fund the account; try again in a minute');
   const others = ['supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer', 'lender'];
-  let r = await send(others.map((k) => Operation.createAccount({ destination: pk(k), startingBalance: '50' })), 'buyer', ['buyer']);
+  let r = await send(others.map((k) => Operation.createAccount({ destination: pk(k), startingBalance: '500' })), 'buyer', ['buyer']);
   say({ kind: 'setup', ok: true, title: 'A fresh cast', text: 'Buyer, supplier, receiver, rep, agent and referee: new testnet accounts, made for this run.', tx: r.hash });
 
   const tusd = new Asset('TUSD', pk('issuer'));
@@ -201,7 +201,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
       const a = bought.answer;
       say({ kind: 'x402', ok: a.invoice_matches === true, title: `A lender’s agent pays $${bought.paid_usdc} for a pre-clear`, text: `Over x402, to our agent. Answer: ${a.summary}${a.invoice_matches ? ' The invoice matches.' : ''}`, tx: bought.settlement?.transaction });
     } catch (e) {
-      say({ kind: 'note', ok: true, title: 'Paid pre-clear skipped this run', text: `Couldn’t buy test USDC or reach the endpoint: ${String(e?.message ?? e).slice(0, 100)}` });
+      say({ kind: 'note', ok: true, title: 'Paid pre-clear skipped this run', text: `The order doesn’t depend on it. Reason: ${String(e?.message ?? e).slice(0, 100)}` });
     }
   }
 

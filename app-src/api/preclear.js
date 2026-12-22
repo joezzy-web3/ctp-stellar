@@ -46,7 +46,9 @@ app.get('/api/preclear', async (c) => {
     const esc = createEscrow({ ...TESTNET, escrow });
     // Only answer for escrows running the Clear to Pay template, byte for byte. Anything else gets
     // an error, and an error is never charged: settlement only follows a successful answer.
-    if (escrow !== TESTNET.escrow && !(await isTemplateEscrow(esc.server, escrow))) {
+    const template = escrow === TESTNET.escrow || (await isTemplateEscrow(esc.server, escrow));
+    if (template === null) return c.json({ error: 'could not read that escrow’s code right now; nothing was charged, try again' }, 503);
+    if (!template) {
       return c.json({ error: 'not a Clear to Pay escrow: its code is not the template, so no answer is sold for it' }, 422);
     }
     const answer = await preclear(esc, order, { invoiceHash: invoice || null });

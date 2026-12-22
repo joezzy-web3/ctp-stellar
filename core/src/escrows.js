@@ -55,8 +55,11 @@ export async function escrowCode(server, escrowId) {
   if (!StrKey.isValidContract(escrowId)) return null;
   const inst = await server.getContractInstance(escrowId);
   const ex = inst?.executable;
-  const raw = ex?.value ?? ex?.wasmHash ?? (typeof ex?.wasmHash === 'function' ? ex.wasmHash() : null);
-  return raw ? [...new Uint8Array(raw)].map((b) => b.toString(16).padStart(2, '0')).join('') : null;
+  if (ex?.type !== 'contractExecutableWasm') return null;
+  // The SDK wraps the hash: executable.wasmHash is a Hash whose `value` holds the 32 bytes.
+  const raw = ex.wasmHash?.value;
+  if (raw?.length !== 32) throw new Error('could not read the contract’s code hash');
+  return [...raw].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** True when the escrow runs the Clear to Pay template, byte for byte; null when the node can't be read. */

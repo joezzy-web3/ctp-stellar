@@ -188,10 +188,24 @@ test('setup lists encode as the contract reads them', async () => {
 test('escrow code: reads the wasm hash of a deployed escrow', async () => {
   const { escrowCode, isTemplateEscrow } = await import('../src/index.js');
   const hash = 'fd'.repeat(32);
-  const server = { getContractInstance: async () => ({ executable: { type: 'contractExecutableWasm', value: Buffer.from(hash, 'hex') } }) };
+  // The SDK's own server and XDR, so the shape is the real one; only the network answer is ours.
+  const { Address, rpc, xdr } = await import('@stellar/stellar-sdk');
+  const instance = (executable) => {
+    const val = xdr.ScVal.scvContractInstance(new xdr.ScContractInstance({ executable, storage: null }));
+    const data = xdr.LedgerEntryData.contractData(new xdr.ContractDataEntry({ ext: xdr.ExtensionPoint.v0(), contract: new Address(TESTNET.escrow).toScAddress(), key: xdr.ScVal.scvLedgerKeyContractInstance(), durability: xdr.ContractDataDurability.persistent, val }));
+    return xdr.LedgerEntryData.fromXDR(data.toXDR());
+  };
+  const server = new rpc.Server('https://rpc.invalid');
+  server.getLedgerEntries = async () => ({ entries: [{ val: instance(xdr.ContractExecutable.contractExecutableWasm(Buffer.from(hash, 'hex'))) }] });
   assert.equal(await escrowCode(server, TESTNET.escrow), hash);
   assert.equal(await isTemplateEscrow(server, TESTNET.escrow, hash), true);
+  assert.equal(await isTemplateEscrow(server, TESTNET.escrow, 'ab'.repeat(32)), false);
   assert.equal(await escrowCode(server, 'not-a-contract'), null);
+  // A token contract isn't a wasm escrow; a node that can't be read is unknown, not foreign.
+  server.getLedgerEntries = async () => ({ entries: [{ val: instance(xdr.ContractExecutable.contractExecutableStellarAsset()) }] });
+  assert.equal(await isTemplateEscrow(server, TESTNET.escrow, hash), false);
+  server.getLedgerEntries = async () => { throw new Error('fetch failed'); };
+  assert.equal(await isTemplateEscrow(server, TESTNET.escrow, hash), null);
 });
 
 test('buying a pre-clear: another asset, network or recipient is refused before signing', async () => {
