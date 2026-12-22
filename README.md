@@ -75,7 +75,7 @@ Anyone can start an escrow from the same uploaded code (wasm `608007d5…`) with
 
 - **Whoever pays never confirms their own delivery.** Every order names a receiver who isn't the buyer. A solo buyer uses a second key of its own: one extra account, so no one marks their own goods as received.
 - **The referee rules on evidence.** It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed, so a counter who never unseals can't freeze the money and a ruling can't jump ahead of the counts.
-- **Paid on Stellar, spend anywhere.** Once an order is paid, the supplier can send its USDC to Base, Ethereum or Arbitrum over Circle's CCTP. It happens after the escrow, from the supplier's own wallet, so a bridge can never hold up a payment. The app shows the fee and what will arrive before anything is signed.
+- **Paid on Stellar, spend anywhere.** Once an order is paid, the supplier can send its USDC to Base, Ethereum, Arbitrum, Avalanche, OP or Polygon over Circle's CCTP. It happens after the escrow, from the supplier's own wallet, so a bridge can never hold up a payment. The app shows the fee and what will arrive before anything is signed.
 - **Each side picks its own counter.** The buyer lists its receiver; the supplier names its rep when it accepts, or names itself when it delivers in person. The contract refuses a rep from the buyer's side.
 - **Line items stay off-chain.** The chain holds the totals and a short title (up to 64 bytes) so everyone named on an order knows what it's for; the lines live in the purchase order. Counters never see the expected quantity, which keeps their counts blind.
 - **One escrow per buyer.** Each company's money, counters and agent stay separate, and a mistake in one can't touch another. The console keeps each wallet's list of escrows in the browser; an on-chain registry of escrows is the next step.
@@ -101,7 +101,7 @@ flowchart LR
 | Folder | What's in it |
 | --- | --- |
 | `contracts/escrow` | The Soroban escrow (soroban-sdk 30), with 74 tests |
-| `core` | Shared JS: contract calls, seals, invoices, pre-clear, x402 buyer, the judge tour, cross-chain sends (24 tests) |
+| `core` | Shared JS: contract calls, seals, invoices, pre-clear, x402 buyer, the judge tour, cross-chain sends (25 tests) |
 | `agent` | The agent loop and its MCP server (17 tests) |
 | `app-src` | The console and the pre-clear endpoint, bundled into `web/` |
 | `web` | The landing page, the console and `/api` on Vercel |
