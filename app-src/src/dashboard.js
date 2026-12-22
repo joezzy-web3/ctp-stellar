@@ -2,6 +2,7 @@
 import { CODES } from '@ctp/core';
 import { nextStep, waitingOn } from './steps.js';
 import { esc, short, usdc } from './util.js';
+import { ICONS } from './icons.js';
 
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
 
@@ -62,36 +63,86 @@ function book(orders, selected) {
   </div>`;
 }
 
-function arc(i, on, color) {
-  // Five equal segments on a half circle, small gaps between them.
-  const r = 80, cx = 100, cy = 100, gap = 0.05;
-  const a0 = Math.PI + (i / 5) * Math.PI + gap / 2;
-  const a1 = Math.PI + ((i + 1) / 5) * Math.PI - gap / 2;
-  const p = (a) => `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
-  return `<path d="M${p(a0)} A${r} ${r} 0 0 1 ${p(a1)}" fill="none" stroke="${on ? color : '#E4E7EC'}" stroke-width="16"></path>`;
-}
-
 function reasonFor(o) {
   if (o.paid) return 'Cleared and paid to the supplier’s own account.';
+  if (o.refunded) return 'Refunded to the buyer. Nothing was paid out.';
   const codes = o.preview?.codes ?? [];
   if (!codes.length) return 'Every check passes. The next payment request clears it.';
   return codes.map((c) => CODES[c] ?? `code ${c}`).join('; ').replace(/^./, (m) => m.toUpperCase()) + '.';
 }
 
-function detail(o) {
+const ROW_ICON = { invoice: 'invoice', count: 'box', approval: 'sign', amount: 'coin', hold: 'timer' };
+
+/** What each check row shows: its value and a detail line, from the order as the contract keeps it. */
+function rowFacts(o, c) {
+  const inv = o.invoice;
+  const byRole = (role) => o.reveals.find((r) => r.role === role)?.qty;
+  switch (c.key) {
+    case 'invoice':
+      return [inv ? short(inv.invoice_hash) : '—', inv ? (inv.submitted_by === o.agent ? 'Filed by the agent' : 'Filed') : 'Not filed yet'];
+    case 'count': {
+      const rv = byRole(1), rp = byRole(3);
+      if (rv != null && rp != null) return [`${rv} / ${rp}`, rv === rp && rv === o.expected_qty ? 'Both counts match' : 'Counts differ'];
+      return [`${o.reveals.length} of 2`, 'Counts unsealed'];
+    }
+    case 'approval':
+      return [c.ok ? 'Signed' : 'Not yet', 'By the supplier'];
+    case 'amount':
+      return [`${usdc(inv ? inv.amount : o.amount)} USDC`, inv ? (c.ok ? 'Matches the order' : 'Checked against the order') : 'Order total'];
+    case 'hold':
+      return [c.ok ? 'Ended' : 'Running', 'Supplier’s payout cool-off'];
+    default:
+      return ['', ''];
+  }
+}
+
+function pill(o, passed, unknown) {
+  if (o.paid) return '<span class="st ok">Paid</span>';
+  if (o.refunded) return '<span class="st muted">Refunded</span>';
+  if (unknown) return '<span class="st muted">Checking</span>';
+  return passed === 5 ? '<span class="st ok">Ready</span>' : '<span class="st hold">Held</span>';
+}
+
+function tile(icon, label, { href, act, off, oid } = {}) {
+  const inner = `<span>${ICONS[icon]}</span><small>${label}</small>`;
+  if (off) return `<span class="tile off" aria-disabled="true">${inner}</span>`;
+  if (href) return `<a class="tile" href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>`;
+  return `<button type="button" class="tile" data-act="${act}" data-oid="${oid}">${inner}</button>`;
+}
+
+function detail(o, state) {
   if (!o) return '';
   const passed = o.checks.filter((c) => c.ok).length;
-  const color = passed === 5 ? '#1E8E5E' : '#E3B23C';
+  const unknown = o.checks.some((c) => c.unknown);
+  const mine = (state.events ?? []).filter((e) => e.order_id === o.id);
+  const paidTx = mine.find((e) => e.words === 'Cleared and paid')?.tx;
+  const seg = (c) => (c.ok ? 'ok' : unknown || o.refunded ? 'off' : 'wait');
+  const rows = o.checks
+    .map((c) => {
+      const [value, sub] = rowFacts(o, c);
+      const word = c.ok ? 'Cleared' : unknown ? 'Unverified' : o.refunded ? '—' : 'Waiting';
+      return `<li><span class="lt">${ICONS[ROW_ICON[c.key]]}</span><div><b>${esc(c.name)}</b><small>${esc(sub)}</small></div><div class="r"><b class="mono">${esc(value)}</b><small class="${seg(c)}">${word}</small></div></li>`;
+    })
+    .join('');
+  const hist = state.historyOrder === o.id
+    ? `<ul class="ohist">${mine.length ? mine.slice(0, 8).map((e) => `<li><span>${esc(e.words)}</span><a class="mono" href="${esc(state.explorer)}/tx/${esc(e.tx)}" target="_blank" rel="noopener">${esc(String(e.tx).slice(0, 8))} ↗</a></li>`).join('') : '<li><span class="hint">No events for this order in the node’s recent window.</span></li>'}</ul>`
+    : '';
   return `
-  <div class="card">
-    <div class="card-h"><b>Order #${o.id}</b><span class="hint">${o.checks.some((c) => c.unknown) ? 'not verified' : `${passed} of 5 checks`}</span></div>
+  <div class="card ocard">
+    <div class="card-h"><b>Order #${o.id}</b><span class="hint">${unknown ? 'not verified' : `${passed} of 5 checks`}</span></div>
     ${o.title ? `<p class="dtitle">${esc(o.title)}</p>` : ''}
-    <svg viewBox="0 0 200 112" class="gauge" role="img" aria-label="${passed} of 5 checks pass">
-      ${o.checks.map((c, i) => arc(i, c.ok, color)).join('')}
-      <text x="100" y="98" text-anchor="middle" font-size="24" font-weight="600" fill="#10264A">${o.paid ? 'Paid' : o.checks.some((c) => c.unknown) ? '…' : passed === 5 ? 'Ready' : 'Held'}</text>
-    </svg>
-    <ul class="checks">${o.checks.map((c) => `<li class="${c.ok ? 'ok' : 'no'}"><span>${c.ok ? '✓' : '·'}</span>${esc(c.name)}</li>`).join('')}</ul>
-    <p class="why">${esc(o.checks.some((c) => c.unknown) ? 'Couldn’t get the contract’s answer for this order right now; nothing is shown as passed until it can be verified.' : reasonFor(o))}</p>
+    <div class="oamt"><b>${esc(usdc(o.amount))}</b><small>USDC</small>${pill(o, passed, unknown)}</div>
+    <div class="oseg" role="img" aria-label="${passed} of 5 checks pass">${o.checks.map((c) => `<i class="${seg(c)}"></i>`).join('')}</div>
+    <ul class="oled">${rows}</ul>
+    <p class="why">${esc(unknown ? 'Couldn’t get the contract’s answer for this order right now; nothing is shown as passed until it can be verified.' : reasonFor(o))}</p>
+    <div class="otiles">
+      ${tile('receipt', 'Payment', paidTx ? { href: `${state.explorer}/tx/${paidTx}` } : { off: true })}
+      ${tile('external', 'Explorer', { href: `${state.explorer}/contract/${state.escrow}` })}
+      ${tile('invoice', 'Invoice', { act: 'tile-invoice', oid: o.id })}
+      ${tile('history', 'History', { act: 'tile-history', oid: o.id })}
+      ${tile('link', 'Copy link', { act: 'tile-link', oid: o.id })}
+    </div>
+    ${hist}
   </div>`;
 }
 
@@ -146,15 +197,15 @@ export function dashboard(state, { title = 'Dashboard', only = null } = {}) {
   const sel = orders.find((o) => o.id === selected) ?? orders[orders.length - 1];
   const head = `<header class="top"><h1>${esc(title)}</h1><div class="top-r">${liveStatus(state)}<button type="button" class="btn line" data-act="refresh">Refresh</button></div></header>`;
   if (only === 'orders') {
-    return `${head}<div class="grid"><div class="col">${book(orders, sel?.id)}</div><div class="col side-col">${detail(sel)}</div></div>`;
+    return `${head}<div class="grid"><div class="col">${book(orders, sel?.id)}</div><div class="col side-col">${detail(sel, state)}</div></div>`;
   }
   if (only === 'agent') {
-    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${earnCard(state)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div><div class="col side-col">${detail(sel)}</div></div>`;
+    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${earnCard(state)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div><div class="col side-col">${detail(sel, state)}</div></div>`;
   }
   return `${head}
     ${kpis(orders)}
     <div class="grid">
       <div class="col">${book(orders, sel?.id)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div>
-      <div class="col side-col">${detail(sel)}${agentCard(state, sel)}</div>
+      <div class="col side-col">${detail(sel, state)}${agentCard(state, sel)}</div>
     </div>`;
 }
