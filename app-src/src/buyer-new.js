@@ -1,9 +1,8 @@
 // New order, in four steps. Nothing touches the wallet until Review. The draft saves itself.
-import { StrKey } from '@stellar/stellar-sdk';
 import { MAX_TITLE_BYTES, contractError, titleBytes, unitsToUsdc, usdcToUnits } from '@ctp/core';
 import { CAST } from './people.js';
 import { ICONS } from './icons.js';
-import { blindTitle, USDC_ICON, esc, short, store } from './util.js';
+import { blindTitle, USDC_ICON, esc, isCounter, isG, short, store } from './util.js';
 
 const KEY = 'ctp.stellar.draft.v1';
 export const STEPS = ['Supplier', 'Order lines', 'Who counts', 'Review'];
@@ -77,7 +76,6 @@ export const deadline = (date) => {
   return Math.floor(new Date(y, m - 1, dd, 23, 59, 59).getTime() / 1000);
 };
 
-const isG = (a) => StrKey.isValidEd25519PublicKey(String(a).trim());
 
 /** Checks a step offline. Returns an error sentence, or null. */
 export function checkStep(d, step, admin) {
@@ -95,8 +93,8 @@ export function checkStep(d, step, admin) {
     if (tb > MAX_TITLE_BYTES) return `Keep the title to ${MAX_TITLE_BYTES} bytes (it’s ${tb}).`;
   }
   if (step === 2) {
-    if (!isG(d.receiver)) return 'The receiver is required: whoever pays never confirms their own delivery.';
-    if (d.approver && !isG(d.approver)) return 'The approver’s address isn’t valid. Leave it empty if you have none.';
+    if (!isCounter(d.receiver)) return 'The receiver is required: whoever pays never confirms their own delivery.';
+    if (d.approver && !isCounter(d.approver)) return 'The approver’s address isn’t valid. Leave it empty if you have none.';
     if (!isG(d.referee)) return 'Name a referee for count disputes.';
     if (!isG(d.agent)) return 'The agent’s address isn’t valid.';
     const sup = d.supplier.trim();
@@ -193,8 +191,9 @@ function stepLines(d) {
 
 function stepPeople(d) {
   return `
-    ${field('receiver', 'Receiver · required', d.receiver, { ph: 'G…', hint: 'Counts what arrived. Whoever pays never confirms their own delivery.' })}
-    ${field('approver', 'Approver · optional', d.approver, { ph: 'G…', hint: 'A second count from your side. Recommended for companies.' })}
+    ${field('receiver', 'Receiver · required', d.receiver, { ph: 'G… or C…', hint: 'Counts what arrived. Whoever pays never confirms their own delivery.' })}
+    <span class="rep-acts"><button type="button" class="btn line sm" data-act="copy-invite">Copy fingerprint invite</button><span class="hint">They count from their phone, no wallet.</span></span>
+    ${field('approver', 'Approver · optional', d.approver, { ph: 'G… or C…', hint: 'A second count from your side. Recommended for companies.' })}
     ${field('referee', 'Referee', d.referee, { ph: 'G…', hint: 'Rules only if the counts disagree. The supplier sees it before accepting.' })}
     ${field('agent', 'Agent', d.agent, { ph: 'G…', hint: 'The one agent that may submit this order’s invoice.' })}
     <p class="aside">The supplier names its own rep when it accepts.</p>`;
@@ -293,7 +292,7 @@ export function buyerNew(state) {
   const d = state.draft;
   const step = d.step;
   const body = [stepSupplier, stepLines, stepPeople][step]?.(d) ?? stepReview(d, state);
-  const err = state.formError ? `<p class="ferr" role="alert"><span>!</span>${esc(state.formError)}</p>` : '';
+  const err = state.formError ? `<p class="ferr" role="alert"><span>!</span>${esc(state.formError)}</p>${state.toList ? `<div class="acts"><button type="button" class="btn line sm" data-act="list-counter" ${state.busy === 'list' ? 'disabled' : ''}>${state.busy === 'list' ? 'Waiting for your wallet…' : `List as ${state.toList.role === 1 ? 'receiver' : 'approver'}`}</button></div>` : ''}` : '';
   const nav =
     step < 3
       ? `<div class="acts end">

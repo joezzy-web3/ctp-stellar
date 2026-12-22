@@ -16,3 +16,15 @@ jobs:
       - run: npm ci
       - name: One whole order and five cheats on testnet
         run: npm run tour
+
+  # Fingerprint counting: two passkeys make their own accounts and count one order to payment.
+  touch:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app-src } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: One order counted by two passkeys on testnet
+        run: npm run touch-live

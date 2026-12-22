@@ -6,12 +6,14 @@ import { Address, BASE_FEE, Keypair, Operation, StrKey, TransactionBuilder, nati
 import { TESTNET, arg } from './escrow.js';
 
 /** The `setup` lists: signers as { account, role } maps (1 receiver, 2 approver). */
+/** A counter's role: 1 receiver, 2 approver. */
+arg.role = (n) => nativeToScVal(n, { type: 'u32' });
 arg.signers = (list) =>
   xdr.ScVal.scvVec(
     list.map(({ account, role }) =>
       xdr.ScVal.scvMap([
         new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: arg.address(account) }),
-        new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('role'), val: nativeToScVal(role, { type: 'u32' }) }),
+        new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('role'), val: arg.role(role) }),
       ]),
     ),
   );

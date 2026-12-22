@@ -2,7 +2,7 @@
 import { Buffer } from 'buffer';
 // sent). Writes take a `sign` function (transaction XDR in, signed XDR out), so the same
 // code serves the agent's own key, a wallet such as Freighter, or nothing at all (read-only).
-import { Address, BASE_FEE, Contract, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Address, BASE_FEE, Contract, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
 
 export const TESTNET = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
@@ -10,6 +10,8 @@ export const TESTNET = {
   escrow: 'CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W',
   // The escrow's code, already uploaded: judge mode deploys its own copy from this hash.
   wasmHash: '608007d5062dc5a6d36f2078d84c59a61ad764b505117798c6427df64f1d2544',
+  // OpenZeppelin's smart account, as Smart Account Kit deploys it: what a fingerprint counter uses.
+  touchWasm: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
   friendbot: 'https://friendbot.stellar.org',
   // Where the agent's paid pre-clear (x402) is paid to: its earnings wallet, kept apart from
   // every key that signs escrow calls.
@@ -124,6 +126,7 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
   /** `onSent(hash)` runs once the network has the transaction, before it is confirmed. */
   async function write(method, args, from, { onSent } = {}) {
     if (!sign) throw new Error('read-only: no signer');
+    if (StrKey.isValidContract(from)) throw new Error('A fingerprint account only counts. Connect a wallet for this.');
     const tx = await build(method, args, from);
     const sim = await rpcServer.simulateTransaction(tx);
     // A refusal shows up here, before anything is sent or paid for.

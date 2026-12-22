@@ -9,6 +9,7 @@
     "build": "rm -rf ../web/app/chunks && esbuild app=src/main.js --bundle --format=esm --platform=browser --target=es2020 --minify --define:global=globalThis --log-level=warning --splitting --outdir=../web/app --entry-names=[name] --chunk-names=chunks/[name]-[hash] && npm run build:api",
     "watch": "npm run build -- --watch",
     "test": "node --test test/*.test.js",
+    "touch-live": "esbuild scripts/touch-live.js --bundle --format=esm --platform=node --target=node22 --log-level=warning --banner:js=\"import{createRequire as __cr}from'module';const require=__cr(import.meta.url);\" --outfile=.touch-live.mjs && node .touch-live.mjs",
     "build:api": "esbuild api/preclear.js --bundle --format=esm --platform=node --target=node20 --minify --log-level=warning --banner:js=\"import{createRequire as __cr}from'module';const require=__cr(import.meta.url);\" --outfile=../web/api/preclear.mjs"
   },
   "dependencies": {
@@ -19,7 +20,8 @@
     "@x402/hono": "2.34.0",
     "@x402/stellar": "2.34.0",
     "buffer": "6.0.3",
-    "hono": "4.13.27"
+    "hono": "4.13.27",
+    "smart-account-kit": "0.11.1"
   },
   "devDependencies": {
     "esbuild": "0.24.2"

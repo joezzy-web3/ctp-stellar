@@ -1,5 +1,11 @@
 // Small helpers shared by every page. Everything from the chain or the user is escaped.
+import { StrKey } from '@stellar/stellar-sdk';
 import { unitsToUsdc } from '@ctp/core';
+
+/** A wallet address (G…). */
+export const isG = (a) => StrKey.isValidEd25519PublicKey(String(a ?? '').trim());
+/** Someone who can count: a wallet (G…) or a fingerprint account (C…). */
+export const isCounter = (a) => isG(a) || StrKey.isValidContract(String(a ?? '').trim());
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '—');

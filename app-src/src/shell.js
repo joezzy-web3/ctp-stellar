@@ -137,6 +137,10 @@ function guide(state, role) {
 export function shell(state, route, content) {
   const w = state.wallet;
   const flash = state.flash ? `<div class="flash ${esc(state.flash.kind)}" role="status">${esc(state.flash.text)}${state.flash.href ? ` <a href="${esc(state.flash.href)}" target="_blank" rel="noopener">${esc(state.flash.hrefText ?? 'Open')} ↗</a>` : ''}<button type="button" class="link" data-act="flash-x" aria-label="Dismiss">×</button></div>` : '';
+  // What an invited counter sees: only the count. No roles, no menus.
+  if (route.page === 'touch') {
+    return `<div class="wrap bare"><header class="bar"><span class="brand"><i class="flag"></i>Clear to Pay</span><span class="hint">Testnet</span></header>${flash}<main class="main">${content}</main></div>`;
+  }
   return `
   <div class="wrap">
     <header class="bar">

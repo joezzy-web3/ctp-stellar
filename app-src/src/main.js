@@ -15,8 +15,9 @@ import { countsPage, roleOn, sealKey } from './signer.js';
 import { acceptPage, invoicesPage } from './supplier.js';
 import { ROLES, shell } from './shell.js';
 import { nextStep } from './steps.js';
-import { store } from './util.js';
+import { isCounter, isG, store } from './util.js';
 import * as wallet from './wallet.js';
+import { badCounter, createTouchAccount, inviteLink, touchInUse, touchSigner, useTouch, warmTouch } from './touch.js';
 
 globalThis.Buffer ??= Buffer;
 
@@ -84,7 +85,7 @@ function paint() {
   else if (r.role === 'supplier' && r.page === 'invoices') content = invoicesPage(state);
   else if (r.role === 'supplier' && r.page === 'send') content = sendPage(state);
   else if (r.role === 'supplier' && r.page === 'transfers') content = transfersPage(state);
-  else if (r.role === 'signer' && r.page === 'counts') content = countsPage(state);
+  else if (r.role === 'signer' && ['counts', 'touch'].includes(r.page)) content = countsPage(state);
   else if (r.role === 'judge') content = judgePage(state);
   else if (['supplier', 'signer', 'referee'].includes(r.role) && !r.page) content = roleDashboard(state, r.role);
   else if (r.role === 'agent') content = dashboard(state, { title: 'Agent', only: 'agent' });
@@ -189,6 +190,7 @@ async function next() {
   if (err) return fail(err);
   state.checking = true;
   state.formError = null;
+  state.toList = null;
   paint();
   try {
     if (d.step === 0) {
@@ -196,9 +198,16 @@ async function next() {
       if (!s) return fail('That address isn’t a registered supplier on this escrow.');
     }
     if (d.step === 2) {
-      const r = await reader.signerRole(d.receiver.trim());
-      if (r !== 1) return fail('That receiver address isn’t listed as a receiver on this escrow.');
-      if (d.approver.trim() && (await reader.signerRole(d.approver.trim())) !== 2) return fail('That approver address isn’t listed as an approver on this escrow.');
+      for (const [account, role, name] of [[d.receiver.trim(), 1, 'receiver'], [d.approver.trim(), 2, 'approver']]) {
+        if (!account) continue;
+        const has = await reader.signerRole(account);
+        if (has === role) continue;
+        const no = await badCounter(reader.server, account);
+        if (no) return fail(no);
+        // Listing is the admin's call. Never swap a role someone already holds.
+        if (has == null && state.wallet.address === state.admin) state.toList = { account, role };
+        return fail(`That ${name} address isn’t listed as ${role === 1 ? 'a receiver' : 'an approver'} on this escrow.`);
+      }
       if (!(await reader.isAgent(d.agent.trim()))) return fail('That agent isn’t listed on this escrow.');
     }
   } catch (e) {
@@ -275,6 +284,9 @@ function switchEscrow(id) {
 }
 
 /** Runs one signed call for an order card; the result shows on that card. */
+/** Who signs a count: the phone's passkey for a fingerprint account, the wallet for any other. */
+const counting = (me) => (me.startsWith('C') ? touchSigner(state.escrow) : signer);
+
 async function run(key, fn, okText) {
   state.busy = key;
   state.notes[key] = null;
@@ -512,13 +524,67 @@ root.addEventListener('click', async (ev) => {
         state.flash = { kind: 'warn', text: state.wallet.address };
       }
       return paint();
+    case 'touch-create':
+    case 'touch-use':
+      state.busy = 'touch';
+      state.notes.touch = null;
+      paint();
+      try {
+        if (act === 'touch-create') await createTouchAccount();
+        useTouch(true);
+        await readWallet({ address: touchInUse(), onTestnet: true, touch: true });
+        if (act === 'touch-create') state.flash = { kind: 'ok', text: 'Ready. Send your address to whoever invited you.' };
+      } catch (e) {
+        state.notes.touch = { kind: 'warn', text: String(e?.message ?? e).slice(0, 160) };
+      }
+      state.busy = null;
+      return paint();
+    case 'touch-leave':
+      // Keeps the counting account: the next visit offers it again.
+      useTouch(false);
+      state.wallet = { address: null, onTestnet: true, role: null, supplier: null, busy: false };
+      return paint();
+    case 'touch-share':
+      try {
+        if (navigator.share) await navigator.share({ text: state.wallet.address });
+        else {
+          await navigator.clipboard.writeText(state.wallet.address);
+          state.flash = { kind: 'ok', text: 'Address copied.' };
+        }
+      } catch (e) {
+        if (e?.name !== 'AbortError') state.flash = { kind: 'warn', text: state.wallet.address };
+      }
+      return paint();
+    case 'copy-invite': {
+      const link = inviteLink(state.escrow);
+      try {
+        await navigator.clipboard.writeText(link);
+        state.flash = { kind: 'ok', text: 'Invite copied. They open it on their phone and send you their address.' };
+      } catch {
+        state.flash = { kind: 'warn', text: link };
+      }
+      return paint();
+    }
+    case 'list-counter': {
+      const { account, role } = state.toList;
+      await run('list', () => signer.write('add_signer', [arg.address(account), arg.role(role)], state.wallet.address), 'Listed. Press Next to go on.');
+      const n = state.notes.list;
+      state.formError = n?.kind === 'ok' ? null : n?.text ?? null;
+      if (n?.kind === 'ok') state.toList = null;
+      return paint();
+    }
     case 'profile':
+      if (state.wallet.touch) {
+        location.hash = '#/signer/counts';
+        return;
+      }
       return wallet.profile();
     case 'connect':
       state.wallet.busy = true;
       paint();
       try {
-        await readWallet(await wallet.connect());
+        await readWallet({ ...(await wallet.connect()), touch: false });
+        useTouch(false);
         followWallet();
       } catch (e) {
         state.wallet.busy = false;
@@ -578,8 +644,13 @@ root.addEventListener('click', async (ev) => {
     case 'accept': {
       const o = orderOf(ev);
       const rep = String(state.inputs[`rep-${o.id}`] ?? '').trim();
-      if (!/^G[A-Z2-7]{55}$/.test(rep)) {
-        state.notes[`accept-${o.id}`] = { kind: 'warn', text: 'Enter your rep’s Stellar address (starts with G).' };
+      if (!isCounter(rep)) {
+        state.notes[`accept-${o.id}`] = { kind: 'warn', text: 'Enter your rep’s Stellar address (G… for a wallet, C… for a fingerprint).' };
+        return paint();
+      }
+      const no = await badCounter(reader.server, rep);
+      if (no) {
+        state.notes[`accept-${o.id}`] = { kind: 'warn', text: no };
         return paint();
       }
       return run(`accept-${o.id}`, () => signer.acceptOrder(state.wallet.address, o.id, o.invoice_by, rep), `Order #${o.id} accepted. Your rep counts at the gate.`);
@@ -608,14 +679,14 @@ root.addEventListener('click', async (ev) => {
       const seal = { order: o.id, round: o.recounts, signer: me, qty: Number(raw), salt, escrow: state.escrow };
       // Save first: if the browser closes after signing, the seal can still be unsealed.
       store.set(sealKey(state.escrow, o.id, o.recounts, me), seal);
-      return run(`count-${o.id}`, () => signer.commitCount(me, o.id, sealHash(o.id, o.recounts, me, seal.qty, salt)), `Count sealed for order #${o.id}. Nobody can read it.`);
+      return run(`count-${o.id}`, () => counting(me).commitCount(me, o.id, sealHash(o.id, o.recounts, me, seal.qty, salt)), `Count sealed for order #${o.id}. Nobody can read it.`);
     }
     case 'unseal': {
       const o = orderOf(ev);
       const me = state.wallet.address;
       const seal = store.get(sealKey(state.escrow, o.id, o.recounts, me));
       if (!seal) return;
-      return run(`count-${o.id}`, () => signer.revealCount(me, o.id, seal.qty, seal.salt), `Count unsealed for order #${o.id}.`);
+      return run(`count-${o.id}`, () => counting(me).revealCount(me, o.id, seal.qty, seal.salt), `Count unsealed for order #${o.id}.`);
     }
     case 'seal-file': {
       const o = orderOf(ev);
@@ -728,6 +799,10 @@ root.addEventListener('click', async (ev) => {
       }
       return paint();
     case 'deploy-escrow': {
+      if (state.wallet.touch) {
+        state.notes.deploy = { kind: 'warn', text: 'A fingerprint account only counts. Connect a wallet for this.' };
+        return paint();
+      }
       state.busy = 'deploy';
       state.notes.deploy = null;
       paint();
@@ -749,14 +824,18 @@ root.addEventListener('click', async (ev) => {
       return paint();
     case 'setup-escrow': {
       const g = (k) => String(state.inputs[k] ?? '').trim();
-      const isG = (a) => /^G[A-Z2-7]{55}$/.test(a);
       const receiver = g('su-receiver');
       const approver = g('su-approver');
       const agent = g('su-agent');
       const supplier = g('su-supplier');
-      const bad = !isG(receiver) ? 'the receiver' : approver && !isG(approver) ? 'the approver' : agent && !isG(agent) ? 'the agent' : supplier && !isG(supplier) ? 'the supplier' : null;
+      const bad = !isCounter(receiver) ? 'the receiver' : approver && !isCounter(approver) ? 'the approver' : agent && !isG(agent) ? 'the agent' : supplier && !isG(supplier) ? 'the supplier' : null;
       if (bad) {
-        state.notes.setup = { kind: 'warn', text: `Check ${bad}’s address (starts with G, 56 characters).` };
+        state.notes.setup = { kind: 'warn', text: `Check ${bad}’s address (56 characters).` };
+        return paint();
+      }
+      const no = (await badCounter(reader.server, receiver)) ?? (approver ? await badCounter(reader.server, approver) : null);
+      if (no) {
+        state.notes.setup = { kind: 'warn', text: no };
         return paint();
       }
       const signers = [{ account: receiver, role: 1 }, ...(approver ? [{ account: approver, role: 2 }] : [])];
@@ -842,6 +921,7 @@ root.addEventListener('change', async (ev) => {
 window.addEventListener('hashchange', () => {
   state.formError = null;
   if (route().page === 'people' && !state.people) loadPeople();
+  warmCounts();
   if (route().page === 'new' && state.draft.step === 3) dryRun();
   paint();
   const card = state.focusOrder != null && document.getElementById(`order-${state.focusOrder}`);
@@ -852,13 +932,19 @@ window.addEventListener('hashchange', () => {
   state.focusOrder = null;
 });
 
+/** Phones only allow a passkey right after a tap, so the kit has to be loaded before it. */
+function warmCounts() {
+  if (route().role === 'signer' && (!state.wallet.address || state.wallet.touch)) warmTouch();
+}
+
 paint();
 load();
-wallet
-  .resume()
+warmCounts();
+const touch = touchInUse();
+(touch ? Promise.resolve({ address: touch, onTestnet: true, touch: true }) : wallet.resume())
   .then((w) => {
     if (!w) return;
-    followWallet();
+    if (!w.touch) followWallet();
     return readWallet(w).then(paint);
   })
   .catch(() => {});

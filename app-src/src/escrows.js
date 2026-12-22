@@ -109,8 +109,8 @@ function setupCard(state) {
   return `
   <section class="rsec act" id="setup">
     <div class="rsec-h"><h2>Set up your escrow</h2><span class="hint">You’re its buyer</span></div>
-    <label class="fld"><span>Receiver · counts deliveries at your gate</span><input id="su-receiver" data-in="su-receiver" class="mono" placeholder="G…" value="${v('su-receiver')}"><small>Whoever pays never confirms their own delivery: use a second account, not this wallet.</small></label>
-    <label class="fld"><span>Approver · optional second count</span><input id="su-approver" data-in="su-approver" class="mono" placeholder="G…" value="${v('su-approver')}"></label>
+    <label class="fld"><span>Receiver · counts deliveries at your gate</span><input id="su-receiver" data-in="su-receiver" class="mono" placeholder="G… or C…" value="${v('su-receiver')}"><small>Whoever pays never confirms their own delivery: use a second account, not this wallet.</small></label>
+    <label class="fld"><span>Approver · optional second count</span><input id="su-approver" data-in="su-approver" class="mono" placeholder="G… or C…" value="${v('su-approver')}"></label>
     <label class="fld"><span>Agent · submits invoices and asks to pay</span><input id="su-agent" data-in="su-agent" class="mono" placeholder="G…" value="${v('su-agent')}"><small>Run the Clear to Pay agent with this escrow’s address, or name your own. Suppliers can always get paid themselves once every check passes.</small></label>
     <label class="fld"><span>Supplier · gets paid to its own account</span><input id="su-supplier" data-in="su-supplier" class="mono" placeholder="G…" value="${v('su-supplier')}"></label>
     <div class="acts"><button type="button" class="link" data-act="setup-example">Use the demo cast</button></div>
