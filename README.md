@@ -11,7 +11,7 @@ This is the Stellar build of an idea first built on NEAR and Concordium. The rul
 
 - **App:** https://cleartopay-stellar.vercel.app/app/
 - **Judge mode:** https://cleartopay-stellar.vercel.app/app/#/judge
-- **Escrow contract (testnet):** [`CDOBS3GS…F7LX`](https://stellar.expert/explorer/testnet/contract/CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX), every transaction in [DEPLOYMENT.md](DEPLOYMENT.md)
+- **Escrow contract (testnet):** [`CBVDNU5T…GE7W`](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W), every transaction in [DEPLOYMENT.md](DEPLOYMENT.md)
 - **Demo video:** coming with the submission
 
 ## For judges: two minutes
@@ -69,7 +69,7 @@ The agent is the buyer's accounts clerk. It reads invoices from one folder, matc
 
 ## Start your own escrow
 
-Anyone can start an escrow from the same uploaded code (wasm `fdd75039…`) with their wallet as its buyer: one signature in the console's **Escrows** page, then one more to list the receiver, agent and supplier. The console checks the code of any escrow it opens against the template, and a share link (`/app/?escrow=C…`) opens it for the supplier and the counters.
+Anyone can start an escrow from the same uploaded code (wasm `608007d5…`) with their wallet as its buyer: one signature in the console's **Escrows** page, then one more to list the receiver, agent and supplier. The console checks the code of any escrow it opens against the template, and a share link (`/app/?escrow=C…`) opens it for the supplier and the counters.
 
 ## Design choices
 

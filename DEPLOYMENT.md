@@ -4,9 +4,9 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 | What | Value |
 | --- | --- |
-| Escrow contract (current) | [`CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX`](https://stellar.expert/explorer/testnet/contract/CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX) |
-| Wasm hash | `fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70` (stellar-cli 30.1.0, soroban-sdk 30.1.0) |
-| Deployed with `scripts/deploy-testnet.sh` | upload [faa07c05…](https://stellar.expert/explorer/testnet/tx/faa07c054b8c0dd88a7c876c568859e68c6703b86b2e995f7e3cc82141dc48d1) · deploy [a9a28c0a…](https://stellar.expert/explorer/testnet/tx/a9a28c0a326e1b170d86f8df0076b12df6ceb35b41b5ea2a57760355a12c0dae) · setup [e9b96ef7…](https://stellar.expert/explorer/testnet/tx/e9b96ef708aad8ad02dedee3489ed9a8d738232f57221a5b79f10fbe5655b9dd) |
+| Escrow contract (current) | [`CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W`](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) |
+| Wasm hash | `608007d5062dc5a6d36f2078d84c59a61ad764b505117798c6427df64f1d2544` (stellar-cli 30.1.0, soroban-sdk 30.1.0) |
+| Deployed with `scripts/deploy-testnet.sh` | upload [d2af8d9b…](https://stellar.expert/explorer/testnet/tx/d2af8d9bffc0de42051e8997ed85d833236655ed380af4330f99fe02953e0e6b) · deploy [2370968b…](https://stellar.expert/explorer/testnet/tx/2370968bbd4a2730bf7536d5af45f94b03c331fd3a4a51401a0a91be33ebaabc) · setup [35513098…](https://stellar.expert/explorer/testnet/tx/35513098be9ddad8f7b32ba533dd3b65e785e4379a6b3eccf75238a9e1cddbd3) |
 | Token | Circle testnet USDC via its Stellar Asset Contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Hold on new payout accounts | 60 s on testnet (24 h with the `mainnet` feature) |
 
@@ -26,9 +26,15 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 **Whoever pays never confirms their own delivery.** A company gives counting to a receiver. A solo buyer uses a second key of its own.
 
-## The first escrow
+## Earlier escrows
 
-Orders #1 to #3 ran on the first deployment, [`CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV`](https://stellar.expert/explorer/testnet/contract/CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV) (wasm `cb928b8d3ca1b8422a18a69a681c5f8aed5a7cc3cdddd3cfa3276daa983faf1d`). The current escrow keeps the same payment rules and adds one thing: every order carries a title of 1 to 64 bytes, so everyone named on it knows what it is for. The payment checks never read the title. The transactions below are on the first escrow.
+Each redeploy is a new escrow from new code; the earlier ones stay on testnet, untouched.
+
+- **Second escrow** [`CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX`](https://stellar.expert/explorer/testnet/contract/CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX) (wasm `fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70`): added order titles. The current escrow keeps its rules and adds one: **the referee rules on evidence**. It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed (`CountsStillSealed` #44 otherwise). Deploy: upload [faa07c05…](https://stellar.expert/explorer/testnet/tx/faa07c054b8c0dd88a7c876c568859e68c6703b86b2e995f7e3cc82141dc48d1) · deploy [a9a28c0a…](https://stellar.expert/explorer/testnet/tx/a9a28c0a326e1b170d86f8df0076b12df6ceb35b41b5ea2a57760355a12c0dae) · setup [e9b96ef7…](https://stellar.expert/explorer/testnet/tx/e9b96ef708aad8ad02dedee3489ed9a8d738232f57221a5b79f10fbe5655b9dd).
+
+### The first escrow
+
+Orders #1 to #3 ran on the first deployment, [`CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV`](https://stellar.expert/explorer/testnet/contract/CBKOM7P5P2GSMTI22E3LUM2FPAZ7L3EQLWEQ43S7RGY7NT2Y4E7IYYDV) (wasm `cb928b8d3ca1b8422a18a69a681c5f8aed5a7cc3cdddd3cfa3276daa983faf1d`). The second escrow kept the same payment rules and added one thing: every order carries a title of 1 to 64 bytes, so everyone named on it knows what it is for. The payment checks never read the title. The transactions below are on the first escrow.
 
 ## Order #1: the full path
 

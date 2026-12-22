@@ -7,9 +7,9 @@ import { Address, BASE_FEE, Contract, TransactionBuilder, nativeToScVal, rpc, sc
 export const TESTNET = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
   passphrase: 'Test SDF Network ; September 2015',
-  escrow: 'CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX',
+  escrow: 'CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W',
   // The escrow's code, already uploaded: judge mode deploys its own copy from this hash.
-  wasmHash: 'fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70',
+  wasmHash: '608007d5062dc5a6d36f2078d84c59a61ad764b505117798c6427df64f1d2544',
   friendbot: 'https://friendbot.stellar.org',
   // Where the agent's paid pre-clear (x402) is paid to: its earnings wallet, kept apart from
   // every key that signs escrow calls.

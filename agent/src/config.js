@@ -8,7 +8,7 @@ import { join } from 'node:path';
 export const DEFAULTS = {
   CTP_RPC_URL: 'https://soroban-testnet.stellar.org',
   CTP_NETWORK_PASSPHRASE: 'Test SDF Network ; September 2015',
-  CTP_ESCROW: 'CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX',
+  CTP_ESCROW: 'CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W',
   // The listed agent's public address: used to read when no secret is set.
   CTP_AGENT_ADDRESS: 'GBNUU46I3YBU2APXW7NRUINKG7VED2XOJDD7GUH7XCVY3X6TQADFLOYH',
   CTP_INVOICE_DIR: join(homedir(), 'ctp-invoices'),
