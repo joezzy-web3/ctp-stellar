@@ -3,7 +3,7 @@ import { StrKey } from '@stellar/stellar-sdk';
 import { MAX_TITLE_BYTES, contractError, titleBytes, unitsToUsdc, usdcToUnits } from '@ctp/core';
 import { CAST } from './people.js';
 import { ICONS } from './icons.js';
-import { USDC_ICON, esc, short, store } from './util.js';
+import { blindTitle, USDC_ICON, esc, short, store } from './util.js';
 
 const KEY = 'ctp.stellar.draft.v1';
 export const STEPS = ['Supplier', 'Order lines', 'Who counts', 'Review'];
@@ -43,12 +43,12 @@ export const clip = (t, max) => {
   return `${out.replace(/[\s,]+$/, '')}…`;
 };
 
-/** A title made from the lines ("Rice, 50 kg bag x10, Beans x4"), unless the buyer wrote one. */
+/** A title made from the items ("Rice, 50 kg bag, Beans"), never the quantities: the counters read it. */
 export const autoTitle = (d) =>
   clip(
     d.lines
-      .filter((l) => String(l.item).trim())
-      .map((l) => `${String(l.item).trim()}${String(l.qty).trim() ? ` x${String(l.qty).trim()}` : ''}`)
+      .map((l) => String(l.item).trim())
+      .filter(Boolean)
       .join(', '),
     MAX_TITLE_BYTES,
   );
@@ -89,6 +89,7 @@ export function checkStep(d, step, admin) {
     const ok = d.lines.length && d.lines.every((l) => String(l.item).trim() && /^[1-9]\d*$/.test(String(l.qty).trim()) && (() => { try { return BigInt(usdcToUnits(l.price)) > 0n; } catch { return false; } })());
     if (!ok) return 'Each line needs an item, a whole quantity and a USDC price above zero.';
     if (!d.date || deadline(d.date) * 1000 < Date.now()) return 'Pick a date from today on.';
+    if (blindTitle(titleOf(d)) !== titleOf(d)) return 'Leave the quantity out of the title: the people counting the delivery can read it.';
     const tb = titleBytes(titleOf(d));
     if (tb === 0) return 'Give the order a title: what it’s for.';
     if (tb > MAX_TITLE_BYTES) return `Keep the title to ${MAX_TITLE_BYTES} bytes (it’s ${tb}).`;

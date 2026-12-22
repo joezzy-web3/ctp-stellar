@@ -27,7 +27,7 @@ function log(entry) {
   appendFileSync(logFile, JSON.stringify(line) + '\n');
   return line;
 }
-// Order titles, so each line says what the order is for ("#4 Rice, 50 kg bag x10: …").
+// Order titles, so each line says what the order is for ("#4 Rice, 50 kg bag: …").
 const titles = new Map();
 function say(text, entry = {}) {
   const t = titles.get(entry.order_id);

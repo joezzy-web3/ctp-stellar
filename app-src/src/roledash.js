@@ -4,7 +4,7 @@ import { liveStatus } from './dashboard.js';
 import { roleOn } from './signer.js';
 import { pageOf } from './orderlist.js';
 import { waitingOn } from './steps.js';
-import { esc } from './util.js';
+import { blindTitle, esc } from './util.js';
 
 const sum = (list) => list.reduce((a, o) => a + BigInt(o.amount), 0n).toString();
 const approved = (o) => o.invoice && o.supplier_approval && o.supplier_approval.invoice_hash === o.invoice.invoice_hash && o.supplier_approval.amount === o.invoice.amount;
@@ -12,7 +12,8 @@ const gateSealed = (o) => o.commits.some((c) => c.role === 1) && o.commits.some(
 
 const card = (tone, k, v, sub) => `<div class="kpi ${tone}"><span class="k">${esc(k)}</span><b>${v}</b><span class="k2">${esc(sub)}</span></div>`;
 
-function list(state, key, orders, mine, yourMove, emptyText) {
+/** `blind` hides what would give a counter the number: quantities in old titles, and the total. */
+function list(state, key, orders, mine, yourMove, emptyText, { blind = false } = {}) {
   if (!orders.length) return `<section class="card empty">${esc(emptyText)}</section>`;
   const p = pageOf(state, key, orders, { yours: (o) => Boolean(yourMove(o)) });
   const rows = p.items
@@ -21,7 +22,7 @@ function list(state, key, orders, mine, yourMove, emptyText) {
       const you = yourMove(o);
       return `<button type="button" class="orow" data-order="${o.id}" data-go="1">
         <span class="oid">#${o.id}</span>
-        <span class="otext"><b>${esc(o.title || `Order ${o.id}`)}</b><small>${esc(unitsToUsdc(o.amount))} USDC</small></span>
+        <span class="otext"><b>${esc((blind ? blindTitle(o.title) : o.title) || `Order ${o.id}`)}</b><small>${blind ? 'Count what arrives' : `${esc(unitsToUsdc(o.amount))} USDC`}</small></span>
         <span class="st ${you ? 'you' : w.kind}">${esc(you ?? w.text)}</span>
       </button>`;
     })
@@ -67,7 +68,7 @@ export function roleDashboard(state, role) {
         ${card('sage', 'To unseal now', toUnseal.length, toUnseal.length ? 'both seals are in' : 'nothing to unseal now')}
         ${card('sky', 'Counted', done.length, 'counts you unsealed')}
       </div>
-      ${list(state, `dash-${role}`, mine, Boolean(me), move, 'No accepted orders name this counter.')}`;
+      ${list(state, `dash-${role}`, mine, Boolean(me), move, 'No accepted orders name this counter.', { blind: true })}`;
   }
 
   if (role === 'referee') {

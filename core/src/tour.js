@@ -16,7 +16,7 @@ import { buyPreclear } from './x402.js';
 const QTY = 10;
 const PRICE = 10_000_000n; // 1.00 TUSD, 7 decimals
 const AMOUNT = PRICE * BigInt(QTY);
-const TITLE = 'Rice, 50 kg bag x10';
+const TITLE = 'Rice, 50 kg bag';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
 const randomHex = () => hex(Keypair.random().rawPublicKey()); // 32 random bytes

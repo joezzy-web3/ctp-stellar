@@ -2,7 +2,7 @@
 // The number and its salt stay in this browser (and in a file you download) until you unseal.
 import { ROLE } from '@ctp/core';
 import { accordion } from './orderlist.js';
-import { esc, short, store } from './util.js';
+import { blindTitle, esc, short, store } from './util.js';
 
 export const sealKey = (escrow, id, round, addr) => `ctp.stellar.seal.v1.${escrow}.${id}.${round}.${addr}`;
 
@@ -35,7 +35,7 @@ export function countsPage(state) {
   const own = me ? open.filter((o) => roleOn(o, me)) : [];
   const head = '<header class="top"><h1>My counts</h1><span class="hint">Count what arrived. Nobody sees your number until both seals are in.</span></header>';
   if (!me) {
-    const rows = open.map((o) => `<li><b>#${o.id}</b><span>${o.expected_qty} units</span><span class="mono">receiver ${esc(short(o.receiver))} · rep ${esc(short(o.rep))}</span><span>${o.commits.length} sealed · ${o.reveals.length} unsealed</span></li>`).join('');
+    const rows = open.map((o) => `<li><b>#${o.id}</b><span>${esc(blindTitle(o.title) || `Order ${o.id}`)}</span><span class="mono">receiver ${esc(short(o.receiver))} · rep ${esc(short(o.rep))}</span><span>${o.commits.length} sealed · ${o.reveals.length} unsealed</span></li>`).join('');
     return `${head}<p class="aside">Connect the receiver’s, approver’s or rep’s wallet to count.</p>${open.length ? `<section class="card"><ul class="olist">${rows}</ul></section>` : '<section class="card empty">No accepted orders waiting for counts.</section>'}`;
   }
   if (!own.length) return `${head}<section class="card empty">This wallet counts on no open order here.</section>`;
@@ -66,13 +66,13 @@ export function countsPage(state) {
       } else body = `<p class="dry ok"><span>✓</span>${esc(st.text)}</p>`;
       return `
     <section class="rsec act" id="order-${o.id}">
-      <div class="rsec-h"><h2>Order #${o.id}${o.title ? ` <span class="h2t">${esc(o.title)}</span>` : ''}</h2><span class="tag">${esc(ROLE[role])}</span></div>
+      <div class="rsec-h"><h2>Order #${o.id}${blindTitle(o.title) ? ` <span class="h2t">${esc(blindTitle(o.title))}</span>` : ''}</h2><span class="tag">${esc(ROLE[role])}</span></div>
       ${body}
       ${noteHtml}
     </section>`;
   };
   const WORDS = { seal: ['To count', 'hold'], unseal: ['To unseal', 'hold'], nosalt: ['Needs your seal', 'hold'], wait: ['Sealed', 'muted'], done: ['Counted', 'ok'] };
   const rowState = (o) => { const [text, kind] = WORDS[stageOf(o).k]; return { text, kind }; };
-  const cards = accordion(state, 'counts', own, { render, rowState, yours: (o) => ['seal', 'unseal', 'nosalt'].includes(stageOf(o).k) });
+  const cards = accordion(state, 'counts', own, { blind: true, render, rowState, yours: (o) => ['seal', 'unseal', 'nosalt'].includes(stageOf(o).k) });
   return `${head}${cards}`;
 }

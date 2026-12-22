@@ -6,6 +6,9 @@ export const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '—');
 export const usdc = (u) => unitsToUsdc(u ?? '0');
 export const USDC_ICON = '<img src="/assets/usdc.svg" alt="" class="tok">';
 
+/** A title as a counter sees it: older titles end their items in "x10", which would give the count away. */
+export const blindTitle = (t) => String(t ?? '').replace(/\s+x\d+(?=\s*(,|…|$))/gi, '').trim();
+
 /** localStorage can be missing or throw (private modes, embeds): never let that break the page. */
 export const store = {
   get(k, fallback = null) {

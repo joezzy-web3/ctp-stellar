@@ -28,7 +28,7 @@ That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contrac
 | **Working product** | [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) runs it all live. The [app](https://cleartopay-stellar.vercel.app/app/) has a page for each role. The [paid endpoint](#agents-hire-our-agent) answers now. Payouts have reached [six other chains](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
 | **Innovation** | The agent is assumed to be compromised, and [the money is safe anyway](#why-not-just-a-smarter-agent). Two rivals [count blind](#the-five-checks), so neither can copy the other. The agent also [earns](#agents-hire-our-agent). |
 | **Market fit** | [Business email compromise cost $3.05 billion in 2025](#why-now). This stops the payment, before anyone needs a refund. |
-| **Code quality** | 130 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
+| **Code quality** | 133 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
 
 ## Why now
 
@@ -45,7 +45,7 @@ The trick is old: a convincing message and a new account number. It works on peo
 | Check | Who makes it pass | What it stops |
 | --- | --- | --- |
 | **Invoice** | The buyer's agent files the supplier's invoice; only its fingerprint and amount go on-chain | Paying with nothing to pay against |
-| **Blind count** | The buyer's receiver and the supplier's rep each seal a count. Neither can see the other's until both are in | Paying for goods that didn't arrive, or arrived short |
+| **Blind count** | The buyer's receiver and the supplier's rep each seal a count. Their pages show neither the ordered quantity nor each other's number | Paying for goods that didn't arrive, or arrived short |
 | **Supplier approval** | The supplier approves this exact invoice and amount from its own account | An agent paying an invented or altered invoice |
 | **Amount** | The contract compares the invoice with the escrow | Billing for a different amount than was agreed |
 | **Payout hold** | Time: a new or changed payout account has to wait | "We changed our bank details" |
@@ -122,6 +122,7 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 
 - **Whoever pays never confirms their own delivery.** Every order names a receiver who isn't the buyer. A solo buyer uses a second key.
 - **Each side picks its own counter.** The supplier names its rep when it accepts, or itself if it delivers in person. The contract refuses a rep from the buyer's side.
+- **Counted blind, by opposite sides.** The counting pages hide the order's quantity and total. The chain is public, so the real protection is that the two counters answer to different companies and each count stays sealed until both are in.
 - **The referee rules on evidence.** It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed. A ruling can't jump ahead of the counts.
 - **Bridges come after payment, never before.** The supplier sends its own USDC on, after it's paid, so a bridge can't hold up an order. The app shows the fee and what will arrive before anything is signed, and refuses a mistyped address.
 - **Only fingerprints go on-chain.** Invoices and sealed counts are hashes. An order shows its total and a short title, so everyone named on it knows what it's for.
@@ -136,7 +137,7 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 | [`contracts/escrow`](contracts/escrow/src/lib.rs) | The Soroban escrow in Rust, 74 tests |
 | [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 25 tests |
 | [`agent`](agent) | The agent loop and MCP server, 17 tests |
-| [`app-src`](app-src/src) | The app and the paid endpoint, 14 tests, bundled into `web/` |
+| [`app-src`](app-src/src) | The app and the paid endpoint, 17 tests, bundled into `web/` |
 
 ```bash
 cargo test --package ctp-escrow                # the contract
@@ -155,3 +156,7 @@ The habit comes from shipyard work: count it at the gate, match it to the order,
 **Next:** an independent audit, then mainnet with one real buyer and one real supplier.
 
 Built in Lagos by [@joezzyweb3](https://x.com/joezzyweb3).
+
+## Licence
+
+[MIT](LICENSE)
