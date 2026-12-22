@@ -21,9 +21,11 @@ const PAY_TO = process.env.CTP_EARN_ADDRESS || TESTNET.earnAddress;
 const app = new Hono();
 app.use('*', cors({ origin: '*', allowHeaders: ['PAYMENT-SIGNATURE', 'X-PAYMENT', 'Content-Type'], exposeHeaders: ['PAYMENT-REQUIRED', 'PAYMENT-RESPONSE', 'X-PAYMENT-RESPONSE'] }));
 
-const server = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR })).register(NETWORK, new ExactStellarScheme());
-app.use(
-  paymentMiddleware(
+// Set up on the first request, not when the file loads: the library asks the facilitator for its
+// terms as soon as it is set up, and a serverless host can pause an idle function mid-request.
+let paid = null;
+const payment = () =>
+  (paid ??= paymentMiddleware(
     {
       'GET /api/preclear': {
         accepts: [{ scheme: 'exact', price: PRICE, network: NETWORK, payTo: PAY_TO, maxTimeoutSeconds: 120 }],
@@ -31,9 +33,9 @@ app.use(
         mimeType: 'application/json',
       },
     },
-    server,
-  ),
-);
+    new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR })).register(NETWORK, new ExactStellarScheme()),
+  ));
+app.use((c, next) => payment()(c, next));
 
 app.get('/api/preclear', async (c) => {
   const order = Number(c.req.query('order'));
