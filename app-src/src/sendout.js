@@ -128,11 +128,47 @@ function following(state, o, r) {
   </section>${past(state, o)}`;
 }
 
+/** Every send from this wallet's orders on this escrow, newest first, the ones on their way included. */
+export function allSends(state) {
+  const me = state.wallet.address;
+  return state.orders
+    .filter((o) => o.paid && o.supplier === me)
+    .flatMap((o) => [sentRecord(state.escrow, o.id), ...pastSends(state.escrow, o.id)].filter((r) => r && CHAINS[r.chain]).map((r) => ({ ...r, order: o.id, title: o.title })))
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+}
+
+const when = (at) => (at ? new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+
+function sendRow(state, r, { order = false } = {}) {
+  const c = CHAINS[r.chain];
+  const link = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)} ↗</a>`;
+  const status = r.destTx ? '<span class="st ok">Arrived</span>' : r.state === 'failed' ? '<span class="st hold">Not delivered</span>' : '<span class="st hold">On its way</span>';
+  return `<li>${logo(r.chain)}<div><b>${esc(show(r.destTx ? r.receives : r.amount))} USDC to ${esc(c.name)}</b><small>${order ? `Order #${r.order}${r.title ? ` · ${esc(r.title)}` : ''}<br>` : ''}${esc(when(r.at))} · to ${esc(short(r.to))}</small></div><div class="so-links">${status}<span>${link(`${state.explorer}/tx/${r.burnTx}`, 'Stellar')}${r.destTx ? link(`${c.explorer}/tx/${r.destTx}`, c.name) : ''}</span></div></li>`;
+}
+
 function past(state, o) {
   const list = pastSends(state.escrow, o.id).filter((r) => CHAINS[r.chain]);
   if (!list.length) return '';
-  const rows = list
-    .map((r) => `<li><span class="so-net">${logo(r.chain)}${esc(show(r.receives))} to ${esc(CHAINS[r.chain].name)}</span><span><a href="${esc(state.explorer)}/tx/${esc(r.burnTx)}" target="_blank" rel="noopener">Stellar ↗</a> <a href="${esc(CHAINS[r.chain].explorer)}/tx/${esc(r.destTx)}" target="_blank" rel="noopener">${esc(CHAINS[r.chain].name)} ↗</a></span></li>`)
-    .join('');
-  return `<section class="rsec act so"><div class="rsec-h"><h2>Earlier sends</h2><span class="hint">In this browser</span></div><ul class="so-past">${rows}</ul></section>`;
+  return `<section class="rsec act so"><div class="rsec-h"><h2>Earlier sends</h2><a class="hint" href="#/supplier/transfers">See all</a></div><ul class="so-past">${list.map((r) => sendRow(state, r)).join('')}</ul></section>`;
+}
+
+/** The log: every send in one place. */
+export function transfersPage(state) {
+  const top = '<header class="top"><h1>Transfers</h1><span class="hint">USDC you sent on to other chains.</span></header>';
+  if (!state.wallet.address) return `${top}<section class="card empty">Connect the supplier’s wallet to see its transfers.</section>`;
+  const list = allSends(state);
+  if (!list.length) return `${top}<section class="card empty">No transfers yet. Open a paid order in <a href="#/supplier/invoices">Invoices</a> to send one.</section>`;
+  return `${top}<section class="rsec act"><div class="rsec-h"><h2>${list.length} ${list.length === 1 ? 'transfer' : 'transfers'}</h2><button type="button" class="btn line sm" data-act="sends-csv">Download CSV</button></div>
+    <ul class="so-past">${list.map((r) => sendRow(state, r, { order: true })).join('')}</ul>
+    <p class="hint">Saved in this browser. Download a copy to keep it for good.</p></section>`;
+}
+
+/** The log as a spreadsheet. A leading = + - @ would run as a formula there, so it's quoted off. */
+export function sendsCsv(state) {
+  const cell = (v) => {
+    const t = String(v ?? '');
+    return `"${(/^[=+\-@\t\r]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`;
+  };
+  const rows = allSends(state).map((r) => [r.at ? new Date(r.at).toISOString() : '', r.order, r.title, CHAINS[r.chain].network, r.to, show(r.amount), show(r.receives), r.destTx ? 'arrived' : r.state, `${state.explorer}/tx/${r.burnTx}`, r.destTx ? `${CHAINS[r.chain].explorer}/tx/${r.destTx}` : '']);
+  return [['date', 'order', 'item', 'network', 'to', 'sent_usdc', 'arrives_usdc', 'status', 'stellar_tx', 'destination_tx'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
 }

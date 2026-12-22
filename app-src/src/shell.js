@@ -28,7 +28,7 @@ export const ROLES = {
   supplier: {
     name: 'Supplier',
     line: 'Accept orders, name your rep, approve your invoice.',
-    nav: [['', 'Dashboard', 0, 'dashboard'], ['accept', 'To accept', 0, 'inbox'], ['invoices', 'Invoices', 0, 'file']],
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['accept', 'To accept', 0, 'inbox'], ['invoices', 'Invoices', 0, 'file'], ['transfers', 'Transfers', 0, 'external']],
     guide: [
       ['Accept', 'Agree the date and name who counts for you.'],
       ['Deliver', 'The agent submits your invoice.'],
@@ -109,7 +109,7 @@ function roleCard(state, route) {
     .map(([page, label, soon, icon]) => {
       const ic = ICONS[icon] ?? '';
       if (soon) return `<span class="soon">${ic}${esc(label)}</span>`;
-      const on = (route.page === 'send' ? 'invoices' : route.page || '') === page;
+      const on = (route.page === 'send' ? 'transfers' : route.page || '') === page;
       return `<a href="#/${route.role}${page ? '/' + page : ''}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${ic}${esc(label)}</a>`;
     })
     .join('');

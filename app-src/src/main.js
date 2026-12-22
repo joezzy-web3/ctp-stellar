@@ -6,7 +6,7 @@ import { TESTNET, arg, checksFor, createSendOut, deployEscrow, isTemplateEscrow,
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
 import { sortOrders } from './orderlist.js';
-import { archiveSent, formHints, lastFourMatch, readForm, saveSent, secondsLeft, sendPage, sentRecord } from './sendout.js';
+import { archiveSent, formHints, lastFourMatch, readForm, allSends, saveSent, secondsLeft, sendPage, sendsCsv, sentRecord, transfersPage } from './sendout.js';
 import { roleDashboard } from './roledash.js';
 import { judgePage } from './judge.js';
 import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
@@ -83,6 +83,7 @@ function paint() {
   else if (r.role === 'supplier' && r.page === 'accept') content = acceptPage(state);
   else if (r.role === 'supplier' && r.page === 'invoices') content = invoicesPage(state);
   else if (r.role === 'supplier' && r.page === 'send') content = sendPage(state);
+  else if (r.role === 'supplier' && r.page === 'transfers') content = transfersPage(state);
   else if (r.role === 'signer' && r.page === 'counts') content = countsPage(state);
   else if (r.role === 'judge') content = judgePage(state);
   else if (['supplier', 'signer', 'referee'].includes(r.role) && !r.page) content = roleDashboard(state, r.role);
@@ -382,27 +383,30 @@ async function goSend() {
   }
 }
 
-/** Follows a transfer that's on its way, while its page is open. */
+/** Follows every transfer that's on its way, while the send page or the log is open. */
 async function pollSend() {
-  const s = state.send;
-  if (route().page !== 'send' || !s || document.visibilityState !== 'visible') return;
+  if (!['send', 'transfers'].includes(route().page) || document.visibilityState !== 'visible') return;
   const { escrow } = state;
-  const r = sentRecord(escrow, s.order);
-  if (!r || r.destTx) return;
-  // A transaction is only valid for a minute: one Stellar still doesn't know after three never left.
-  const age = Date.now() - r.at;
-  if (r.state === 'attesting' && age > 180_000 && age < 3_600_000) {
-    const tx = await reader.server.getTransaction(r.burnTx).catch(() => null);
-    if (tx?.status === 'NOT_FOUND' || tx?.status === 'FAILED') {
-      saveSent(escrow, s.order, null);
-      Object.assign(s, { quote: null, error: 'That transfer never reached Stellar. Nothing left your wallet; you can send again.' });
-      return paint();
+  let changed = false;
+  for (const r of allSends(state).filter((x) => !x.destTx)) {
+    // A transaction is only valid for a minute: one Stellar still doesn't know after three never left.
+    const age = Date.now() - r.at;
+    if (r.state === 'attesting' && age > 180_000 && age < 3_600_000) {
+      const tx = await reader.server.getTransaction(r.burnTx).catch(() => null);
+      if (tx?.status === 'NOT_FOUND' || tx?.status === 'FAILED') {
+        saveSent(escrow, r.order, null);
+        if (state.send?.order === r.order) Object.assign(state.send, { quote: null, error: 'That transfer never reached Stellar. Nothing left your wallet; you can send again.' });
+        changed = true;
+        continue;
+      }
     }
+    const st = await sendOutStatus({ hash: r.burnTx, chain: r.chain }).catch(() => null);
+    if (!st || (st.state === r.state && !st.tx)) continue;
+    const { order, title, ...rec } = r;
+    saveSent(escrow, order, { ...rec, state: st.state, destTx: st.tx ?? null });
+    changed = true;
   }
-  const st = await sendOutStatus({ hash: r.burnTx, chain: r.chain }).catch(() => null);
-  if (!st || (st.state === r.state && !st.tx)) return;
-  saveSent(escrow, s.order, { ...r, state: st.state, destTx: st.tx ?? null });
-  paint();
+  if (changed && escrow === state.escrow) paint();
 }
 setInterval(pollSend, 5000);
 setInterval(() => {
@@ -666,6 +670,8 @@ root.addEventListener('click', async (ev) => {
       location.hash = '#/supplier/send';
       return;
     }
+    case 'sends-csv':
+      return download('clear-to-pay-transfers.csv', sendsCsv(state));
     case 'send-chain':
       state.send.chain = ev.target.closest('[data-chain]').dataset.chain;
       return paint();

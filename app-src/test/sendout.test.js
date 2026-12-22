@@ -5,7 +5,7 @@ const S = 'GDOZXEEIFQWJU3XXJBMH2IYCTC5IKHXSHG5FOWDN3VNUS77B4EYORAJ3';
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
 const { lastFourMatch, readForm, saveSent, secondsLeft, sendLine, sendPage } = await import('../src/sendout.js');
-const { archiveSent, pastSends } = await import('../src/sendout.js');
+const { allSends, archiveSent, pastSends, sendsCsv, transfersPage } = await import('../src/sendout.js');
 
 const TO = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
 const order = { id: 1, paid: true, supplier: S, amount: '100000000' };
@@ -60,5 +60,23 @@ test('sending more keeps the finished transfer and its links', () => {
   saveSent('C3', 1, r);
   archiveSent('C3', 1);
   assert.deepEqual(pastSends('C3', 1), [r]);
-  assert.match(sendPage({ ...state(), escrow: 'C3' }), /Earlier sends[\s\S]*0\.949902 to Ethereum[\s\S]*sepolia\.etherscan\.io/);
+  assert.match(sendPage({ ...state(), escrow: 'C3' }), /Earlier sends[\s\S]*0\.949902 USDC to Ethereum[\s\S]*sepolia\.etherscan\.io/);
+});
+
+test('the log holds every send from this wallet, newest first, and downloads safely', () => {
+  const orders = [{ ...order, title: '=HYPERLINK("x")' }, { ...order, id: 2, title: 'Rice' }, { ...order, id: 3, supplier: 'GOTHER' }];
+  const s = { ...state(), escrow: 'C4', orders };
+  const rec = (at, x = {}) => ({ chain: 'arbitrum', to: TO, amount: '10000000', receives: '9231910', burnTx: 'a'.repeat(64), destTx: `0x${'b'.repeat(64)}`, state: 'done', at, ...x });
+  saveSent('C4', 1, rec(100));
+  archiveSent('C4', 1);
+  saveSent('C4', 1, rec(300, { destTx: null, state: 'delivering' }));
+  saveSent('C4', 2, rec(200));
+  saveSent('C4', 3, rec(400));
+  assert.deepEqual(allSends(s).map((r) => [r.order, r.at]), [[1, 300], [2, 200], [1, 100]]);
+  const html = transfersPage(s);
+  assert.match(html, /3 transfers[\s\S]*On its way[\s\S]*Arrived/);
+  assert.match(html, /sepolia\.arbiscan\.io/);
+  const csv = sendsCsv(s).split('\r\n');
+  assert.equal(csv.length, 4);
+  assert.match(csv[1], /"'=HYPERLINK\(""x""\)"/);
 });
