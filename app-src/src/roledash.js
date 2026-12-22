@@ -2,6 +2,7 @@
 import { unitsToUsdc } from '@ctp/core';
 import { liveStatus } from './dashboard.js';
 import { roleOn } from './signer.js';
+import { pageOf } from './orderlist.js';
 import { waitingOn } from './steps.js';
 import { esc } from './util.js';
 
@@ -11,10 +12,10 @@ const gateSealed = (o) => o.commits.some((c) => c.role === 1) && o.commits.some(
 
 const card = (tone, k, v, sub) => `<div class="kpi ${tone}"><span class="k">${esc(k)}</span><b>${v}</b><span class="k2">${esc(sub)}</span></div>`;
 
-function list(orders, mine, yourMove, emptyText) {
+function list(state, key, orders, mine, yourMove, emptyText) {
   if (!orders.length) return `<section class="card empty">${esc(emptyText)}</section>`;
-  const rows = [...orders]
-    .reverse()
+  const p = pageOf(state, key, orders, { yours: (o) => Boolean(yourMove(o)) });
+  const rows = p.items
     .map((o) => {
       const w = waitingOn(o);
       const you = yourMove(o);
@@ -25,7 +26,7 @@ function list(orders, mine, yourMove, emptyText) {
       </button>`;
     })
     .join('');
-  return `<section class="card olist2"><div class="card-h"><b>${mine ? 'Orders that name you' : 'All orders'}</b><span class="hint">Click one to act on it</span></div>${rows}</section>`;
+  return `<section class="card olist2"><div class="card-h"><b>${mine ? 'Orders that name you' : 'All orders'}</b><span class="hint">Click one to act on it</span></div>${p.bar}${rows}${p.empty}${p.pager}</section>`;
 }
 
 export function roleDashboard(state, role) {
@@ -48,7 +49,7 @@ export function roleDashboard(state, role) {
         ${card('sage', 'Invoices to approve', toApprove.length + ready.length, ready.length ? `${ready.length} ready to pay you now` : 'your approval is one of the five checks')}
         ${card('sky', 'Paid to you', `${unitsToUsdc(sum(paid))} <small>USDC</small>`, `${paid.length} paid order${paid.length === 1 ? '' : 's'}`)}
       </div>
-      ${list(mine, Boolean(me), move, 'No orders name this supplier yet.')}`;
+      ${list(state, `dash-${role}`, mine, Boolean(me), move, 'No orders name this supplier yet.')}`;
   }
 
   if (role === 'signer') {
@@ -66,7 +67,7 @@ export function roleDashboard(state, role) {
         ${card('sage', 'To unseal now', toUnseal.length, toUnseal.length ? 'both seals are in' : 'nothing to unseal now')}
         ${card('sky', 'Counted', done.length, 'counts you unsealed')}
       </div>
-      ${list(mine, Boolean(me), move, 'No accepted orders name this counter.')}`;
+      ${list(state, `dash-${role}`, mine, Boolean(me), move, 'No accepted orders name this counter.')}`;
   }
 
   if (role === 'referee') {
@@ -78,7 +79,7 @@ export function roleDashboard(state, role) {
         ${card('sage', 'Orders naming you', mine.length, 'you rule only on a count dispute')}
         ${card('sky', 'Open', mine.filter((o) => !o.paid && !o.refunded).length, 'not paid or refunded yet')}
       </div>
-      ${list(mine, Boolean(me), (o) => (disputed.includes(o) ? 'Your move: rule' : null), 'No orders name this referee.')}`;
+      ${list(state, `dash-${role}`, mine, Boolean(me), (o) => (disputed.includes(o) ? 'Your move: rule' : null), 'No orders name this referee.')}`;
   }
   return '';
 }

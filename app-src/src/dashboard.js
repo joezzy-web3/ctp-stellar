@@ -3,6 +3,7 @@ import { CODES } from '@ctp/core';
 import { nextStep, waitingOn } from './steps.js';
 import { esc, short, usdc } from './util.js';
 import { ICONS } from './icons.js';
+import { pageOf } from './orderlist.js';
 
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
 
@@ -40,10 +41,14 @@ function pips(o) {
     .join('')}</span>`;
 }
 
-function book(orders, selected) {
+function book(state, sel) {
+  const { orders } = state;
+  const selected = sel?.id;
   if (!orders.length) return '<div class="card empty">No orders on this escrow yet.</div>';
-  const rows = [...orders]
-    .reverse()
+  // A link to one order opens the tab and page that hold it, once.
+  const p = pageOf(state, 'book', orders, { yours: (o) => Boolean(o.preview?.codes?.includes(3)), focus: state.bookFocus ?? null });
+  state.bookFocus = null;
+  const rows = p.items
     .map(
       (o) => `
     <button type="button" class="row${o.id === selected ? ' sel' : ''}" data-order="${o.id}" title="${esc(nextStep(o)?.label ? `Next: ${nextStep(o).label}` : 'See its checks')}">
@@ -52,14 +57,15 @@ function book(orders, selected) {
       <span class="num">${usdc(o.amount)}</span>
       ${pips(o)}
       <span class="st ${waitingOn(o).kind}">${esc(waitingOn(o).text)}</span>
-    </button>`,
+    </button>${o.id === selected ? `<div class="inrow">${detail(o, state)}</div>` : ''}`,
     )
     .join('');
   return `
   <div class="card book">
     <div class="card-h"><b>Order book</b><span class="hint">Click an order to go to its next step</span></div>
+    ${p.bar}
     <div class="row head"><span>#</span><span>Order</span><span>USDC</span><span>Checks</span><span>Status</span></div>
-    ${rows}
+    ${rows}${p.empty}${p.pager}
   </div>`;
 }
 
@@ -140,7 +146,7 @@ function detail(o, state) {
       ${tile('external', 'Explorer', { href: `${state.explorer}/contract/${state.escrow}` })}
       ${tile('invoice', 'Invoice', { act: 'tile-invoice', oid: o.id })}
       ${tile('history', 'History', { act: 'tile-history', oid: o.id })}
-      ${tile('link', 'Copy link', { act: 'tile-link', oid: o.id })}
+      ${tile('link', 'Link', { act: 'tile-link', oid: o.id })}
     </div>
     ${hist}
   </div>`;
@@ -164,16 +170,16 @@ function agentCard(state, o) {
   </div>`;
 }
 
-function feed(events, explorer, err, loaded) {
+function feed(events, explorer, err, loaded, all) {
   if (!events.length && err) return `<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">Couldn’t read events from Stellar: <span class="mono">${esc(err)}</span></p></div>`;
   if (!events.length) return `<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">${loaded ? 'No escrow events in the node’s recent window.' : 'Reading the contract’s events…'}</p></div>`;
   const rows = events
-    .slice(0, 12)
+    .slice(0, all ? 30 : 6)
     .map(
       (e) => `<li><span class="mono t">${esc(fmtTime(e.at))}</span><span>${e.order_id ? `<b>#${e.order_id}</b> ` : ''}${esc(e.words)}</span><a class="mono" href="${esc(explorer)}/tx/${esc(e.tx)}" target="_blank" rel="noopener">${esc(String(e.tx).slice(0, 8))} ↗</a></li>`,
     )
     .join('');
-  return `<div class="card"><div class="card-h"><b>Activity</b><span class="hint">from the contract’s own events</span></div><ul class="feed">${rows}</ul></div>`;
+  return `<div class="card"><div class="card-h"><b>Activity</b><span class="hint">from the contract’s own events</span></div><ul class="feed">${rows}</ul>${events.length > 6 ? `<button type="button" class="link" data-act="feed-all">${all ? 'Show fewer' : `Show all ${events.length}`}</button>` : ''}</div>`;
 }
 
 function earnCard(state) {
@@ -197,15 +203,15 @@ export function dashboard(state, { title = 'Dashboard', only = null } = {}) {
   const sel = orders.find((o) => o.id === selected) ?? orders[orders.length - 1];
   const head = `<header class="top"><h1>${esc(title)}</h1><div class="top-r">${liveStatus(state)}<button type="button" class="btn line" data-act="refresh">Refresh</button></div></header>`;
   if (only === 'orders') {
-    return `${head}<div class="grid"><div class="col">${book(orders, sel?.id)}</div><div class="col side-col">${detail(sel, state)}</div></div>`;
+    return `${head}<div class="grid"><div class="col">${book(state, sel)}</div><div class="col side-col"><div class="side-card">${detail(sel, state)}</div></div></div>`;
   }
   if (only === 'agent') {
-    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${earnCard(state)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div><div class="col side-col">${detail(sel, state)}</div></div>`;
+    return `${head}<div class="grid"><div class="col">${agentCard(state, sel)}${earnCard(state)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null, state.feedAll)}</div><div class="col side-col"><div class="side-card">${detail(sel, state)}</div></div></div>`;
   }
   return `${head}
     ${kpis(orders)}
     <div class="grid">
-      <div class="col">${book(orders, sel?.id)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null)}</div>
-      <div class="col side-col">${detail(sel, state)}${agentCard(state, sel)}</div>
+      <div class="col">${book(state, sel)}${feed(state.events, explorer, state.eventsError, state.eventsCursor != null, state.feedAll)}</div>
+      <div class="col side-col"><div class="side-card">${detail(sel, state)}</div>${agentCard(state, sel)}</div>
     </div>`;
 }

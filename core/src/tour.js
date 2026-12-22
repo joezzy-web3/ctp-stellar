@@ -21,9 +21,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
 const randomHex = () => hex(Keypair.random().rawPublicKey()); // 32 random bytes
 
+/**
+ * Tries a step again when the network, not the contract, failed it. Only for steps that sent
+ * nothing yet: reads, and signing a payment that hasn't left.
+ */
+export async function retry(fn, { when = () => true, tries = 4, waitMs = 1500 } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= tries || !when(String(e?.message ?? e))) throw e;
+      await sleep(waitMs);
+    }
+  }
+}
+
 /** Runs the tour. `step` is called with each result: { title, text, ok, tx?, code?, kind }. */
 export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch } = {}) {
   const server = new rpc.Server(net.rpcUrl);
+  // The public node can briefly miss an account it already served, or drop a connection.
+  const flaky = (m) => /account not found|fetch failed|network|timeout|socket|ECONN/i.test(m);
+  for (const m of ['getAccount', 'simulateTransaction', 'getTransaction']) {
+    const call = server[m].bind(server);
+    server[m] = (...a) => retry(() => call(...a), { when: flaky });
+  }
   const pass = net.passphrase;
   const cast = Object.fromEntries(['buyer', 'supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer', 'lender'].map((k) => [k, Keypair.random()]));
   const pk = (k) => cast[k].publicKey();
@@ -173,7 +194,10 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
         'lender',
         ['lender'],
       );
-      const bought = await buyPreclear({ url: net.preclearUrl, order: id, escrow: escrowId, invoice: invoiceHash, secret: cast.lender.secret(), maxUsdc: 0.05, rpcUrl: net.rpcUrl, fetchFn });
+      const bought = await retry(() => buyPreclear({ url: net.preclearUrl, order: id, escrow: escrowId, invoice: invoiceHash, secret: cast.lender.secret(), maxUsdc: 0.05, rpcUrl: net.rpcUrl, fetchFn }), {
+        // The payment was never signed, so trying again can't pay twice.
+        when: (m) => /failed to create payment payload: .*fetch failed/i.test(m),
+      });
       const a = bought.answer;
       say({ kind: 'x402', ok: a.invoice_matches === true, title: `A lender’s agent pays $${bought.paid_usdc} for a pre-clear`, text: `Over x402, to our agent. Answer: ${a.summary}${a.invoice_matches ? ' The invoice matches.' : ''}`, tx: bought.settlement?.transaction });
     } catch (e) {

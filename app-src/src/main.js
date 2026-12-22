@@ -5,6 +5,7 @@ import { Asset } from '@stellar/stellar-sdk';
 import { TESTNET, arg, checksFor, deployEscrow, isTemplateEscrow, runTour, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
+import { sortOrders } from './orderlist.js';
 import { roleDashboard } from './roledash.js';
 import { judgePage } from './judge.js';
 import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
@@ -31,6 +32,7 @@ const state = {
   eventsCursor: null,
   eventsError: null,
   selected: orderFromLink,
+  bookFocus: orderFromLink,
   error: null,
   loading: true,
   updatedAt: null,
@@ -56,6 +58,7 @@ const state = {
   busy: null,
   invCheck: {},
   picking: false,
+  lists: {},
   earnings: { address: TESTNET.earnAddress, usdc: null },
   tour: { running: false, started: null, steps: [], result: null, error: null },
 };
@@ -113,7 +116,11 @@ function paint() {
 async function load() {
   state.loading = true;
   try {
-    const orders = await reader.orders();
+    const known = state.ordersOf === state.escrow ? state.orders : [];
+    const from = state.escrow;
+    const orders = await reader.orders(known.filter((o) => o.paid || o.refunded));
+    if (from !== state.escrow) return;
+    state.ordersOf = from;
     state.orders = await Promise.all(
       orders.map(async (o) => {
         const preview = o.paid || o.refunded ? null : await reader.preview(o.id).catch(() => null);
@@ -147,8 +154,7 @@ async function load() {
     state.error = null;
     state.updatedAt = Date.now();
     if (state.selected == null) {
-      const pick = [...state.orders].reverse().find((o) => !o.paid) ?? state.orders.at(-1);
-      state.selected = pick?.id ?? null;
+      state.selected = sortOrders(state.orders)[0]?.id ?? null;
     }
     if (route().page === 'people' && !state.people) loadPeople();
   } catch (e) {
@@ -252,7 +258,7 @@ function switchEscrow(id) {
   if (!/^C[A-Z2-7]{55}$/.test(id)) return;
   reader = createEscrow({ ...TESTNET, escrow: id });
   signer = createEscrow({ ...TESTNET, escrow: id, sign: wallet.sign });
-  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, people: null, admin: null, notes: {} });
+  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, lists: {}, people: null, admin: null, notes: {} });
   store.set('ctp.stellar.escrow.open', id);
   const u = new URL(location.href);
   if (id === TESTNET.escrow) u.searchParams.delete('escrow');
@@ -519,6 +525,22 @@ root.addEventListener('click', async (ev) => {
       rememberEscrow(state.wallet.address, id, 'Opened by address');
       return switchEscrow(id);
     }
+    case 'feed-all':
+      state.feedAll = !state.feedAll;
+      return paint();
+    case 'list-tab':
+    case 'list-page':
+    case 'list-open': {
+      const b = ev.target.closest('[data-list]').dataset;
+      const ui = state.lists[b.list];
+      if (act === 'list-tab') Object.assign(ui, { tab: b.tab, page: 0, opened: undefined });
+      else if (act === 'list-page') Object.assign(ui, { page: Number(b.page), opened: undefined });
+      else {
+        const row = ev.target.closest('[data-oid]');
+        ui.opened = row.getAttribute('aria-expanded') === 'true' ? 0 : Number(b.oid);
+      }
+      return paint();
+    }
     case 'tile-invoice': {
       state.selected = state.focusOrder = Number(ev.target.closest('[data-oid]').dataset.oid);
       if (location.hash === '#/supplier/invoices') window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -598,6 +620,10 @@ root.addEventListener('input', (ev) => {
   const d = state.draft;
   if (t.dataset.in) {
     state.inputs[t.dataset.in] = t.value;
+    if (t.dataset.search) {
+      state.lists[t.dataset.search] = { ...state.lists[t.dataset.search], page: 0, opened: undefined };
+      paint();
+    }
     return;
   }
   if (t.dataset.f) {

@@ -1,6 +1,7 @@
 // Delivery signer: seal a blind count, then unseal it once both gate counters have sealed.
 // The number and its salt stay in this browser (and in a file you download) until you unseal.
 import { ROLE } from '@ctp/core';
+import { accordion } from './orderlist.js';
 import { esc, short, store } from './util.js';
 
 export const sealKey = (escrow, id, round, addr) => `ctp.stellar.seal.v1.${escrow}.${id}.${round}.${addr}`;
@@ -38,8 +39,8 @@ export function countsPage(state) {
     return `${head}<p class="aside">Connect the receiver’s, approver’s or rep’s wallet to count.</p>${open.length ? `<section class="card"><ul class="olist">${rows}</ul></section>` : '<section class="card empty">No accepted orders waiting for counts.</section>'}`;
   }
   if (!own.length) return `${head}<section class="card empty">This wallet counts on no open order here.</section>`;
-  const cards = own
-    .map((o) => {
+  const stageOf = (o) => stage(o, me, store.get(sealKey(state.escrow, o.id, o.recounts, me)));
+  const render = (o) => {
       const role = roleOn(o, me);
       const saved = store.get(sealKey(state.escrow, o.id, o.recounts, me));
       const st = stage(o, me, saved);
@@ -69,7 +70,9 @@ export function countsPage(state) {
       ${body}
       ${noteHtml}
     </section>`;
-    })
-    .join('');
+  };
+  const WORDS = { seal: ['To count', 'hold'], unseal: ['To unseal', 'hold'], nosalt: ['Needs your seal', 'hold'], wait: ['Sealed', 'muted'], done: ['Counted', 'ok'] };
+  const rowState = (o) => { const [text, kind] = WORDS[stageOf(o).k]; return { text, kind }; };
+  const cards = accordion(state, 'counts', own, { render, rowState, yours: (o) => ['seal', 'unseal', 'nosalt'].includes(stageOf(o).k) });
   return `${head}${cards}`;
 }

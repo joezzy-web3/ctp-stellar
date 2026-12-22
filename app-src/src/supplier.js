@@ -1,6 +1,7 @@
 // Supplier pages: accept an order (agree the date, name the rep) and approve the invoice.
 import { unitsToUsdc } from '@ctp/core';
 import { niceDateTs } from './dates.js';
+import { accordion } from './orderlist.js';
 import { CAST } from './people.js';
 import { USDC_ICON, esc, short } from './util.js';
 
@@ -31,8 +32,7 @@ export function acceptPage(state) {
   const open = state.orders.filter((o) => !o.accepted && !o.paid && !o.refunded);
   const { own, looking } = mine(state, open);
   if (!own.length) return `${head('To accept', 'Orders waiting for your yes.')}<section class="card empty">Nothing to accept right now.</section>`;
-  const cards = own
-    .map((o) => {
+  const render = (o) => {
       const g = gate(state, o);
       const rep = state.inputs[`rep-${o.id}`] ?? '';
       const busy = state.busy === `accept-${o.id}`;
@@ -54,8 +54,8 @@ export function acceptPage(state) {
       ${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
       <div class="acts end"><button type="button" class="btn pri" data-act="accept" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for your wallet…' : 'Accept and name rep'}</button></div>
     </section>`;
-    })
-    .join('');
+  };
+  const cards = accordion(state, 'accept', own, { render, rowState: (o) => ({ text: `By ${niceDateTs(o.invoice_by)}`, kind: 'hold' }) });
   return `${head('To accept', 'Agree the date and name who counts for you.')}${lookingLine(looking)}${cards}`;
 }
 
@@ -63,9 +63,8 @@ export function invoicesPage(state) {
   const withInv = state.orders.filter((o) => o.invoice && !o.refunded);
   const { own, looking } = mine(state, withInv);
   if (!own.length) return `${head('Invoices', 'Approve the invoice the agent submitted.')}<section class="card empty">No invoices yet. The agent submits one after you accept.</section>`;
-  const cards = [...own]
-    .reverse()
-    .map((o) => {
+  const approvedOn = (o) => o.supplier_approval && o.supplier_approval.invoice_hash === o.invoice.invoice_hash && o.supplier_approval.amount === o.invoice.amount;
+  const render = (o) => {
       const inv = o.invoice;
       const approved = o.supplier_approval && o.supplier_approval.invoice_hash === inv.invoice_hash && o.supplier_approval.amount === inv.amount;
       const g = gate(state, o);
@@ -104,8 +103,10 @@ export function invoicesPage(state) {
       ${note(state, `pay-${o.id}`)}
       ${action}
     </section>`;
-    })
-    .join('');
+  };
+  const rowState = (o) =>
+    o.paid ? { text: 'Paid', kind: 'ok' } : !approvedOn(o) ? { text: 'To approve', kind: 'hold' } : o.preview?.verdict === 1 ? { text: 'Get paid', kind: 'ok' } : { text: 'Approved', kind: 'muted' };
+  const cards = accordion(state, 'invoices', [...own].reverse(), { render, rowState, yours: (o) => !o.paid && (!approvedOn(o) || o.preview?.verdict === 1) });
   return `${head('Invoices', 'Your approval says: this invoice, this amount.')}${lookingLine(looking)}${cards}`;
 }
 

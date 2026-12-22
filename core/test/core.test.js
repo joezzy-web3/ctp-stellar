@@ -219,3 +219,25 @@ test('checks: without the contract preview nothing shows as passed', async () =>
   assert.ok(c.every((x) => x.ok === false && x.unknown === true));
   assert.ok(checksFor({ paid: true }, null).every((x) => x.ok));
 });
+
+test('the tour retries a network slip but never a refusal', async () => {
+  const { retry } = await import('../src/tour.js');
+  let n = 0;
+  const when = (m) => /fetch failed/.test(m);
+  assert.equal(await retry(async () => { if (++n < 3) throw new Error('fetch failed'); return 'ok'; }, { when, waitMs: 1 }), 'ok');
+  assert.equal(n, 3);
+  n = 0;
+  await assert.rejects(retry(async () => { n++; throw new Error('Error(Contract, #23)'); }, { when, waitMs: 1 }), /#23/);
+  assert.equal(n, 1);
+});
+
+test('orders() reads closed orders once', async () => {
+  const { createEscrow } = await import('../src/index.js');
+  const esc = createEscrow({ server: {} });
+  const asked = [];
+  esc.config = async () => ({ next_order_id: 5 });
+  esc.getOrder = async (id) => { asked.push(id); return { id }; };
+  const all = await esc.orders([{ id: 1, paid: true }, { id: 3, refunded: true }]);
+  assert.deepEqual(asked, [2, 4]);
+  assert.deepEqual(all.map((o) => o.id), [1, 2, 3, 4]);
+});

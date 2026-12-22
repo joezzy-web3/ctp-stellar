@@ -204,10 +204,12 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
       const p = await read('preview_payment', [arg.u64(id)]);
       return { verdict: Number(p.verdict), codes: (p.codes ?? []).map(Number), paid: p.paid, refunded: p.refunded };
     },
-    async orders() {
+    /** Every order. A paid or refunded order never changes again, so pass the `closed` ones already read. */
+    async orders(closed = []) {
       const { next_order_id: next } = await this.config();
+      const have = new Map(closed.map((o) => [o.id, o]));
       const ids = Array.from({ length: next - 1 }, (_, i) => i + 1);
-      return Promise.all(ids.map((id) => this.getOrder(id)));
+      return Promise.all(ids.map((id) => have.get(id) ?? this.getOrder(id)));
     },
   };
 }
