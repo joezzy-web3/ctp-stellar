@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scValToNative } from '@stellar/stellar-sdk';
-import { CCTP, TESTNET, burnArgs, checkDestination, checksumAddress, createSendOut, quoteFresh, quoteSendOut, sendOutStatus, show, toUnits } from '../src/index.js';
+import { CCTP, CHAINS, TESTNET, burnArgs, checkDestination, checksumAddress, createSendOut, quoteFresh, quoteSendOut, sendOutStatus, show, toUnits } from '../src/index.js';
 
 const TO = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'; // from the EIP-55 examples
 const fees = (row) => async () => Response.json([{ finalityThreshold: 1000, minimumFee: 9, forwardFee: { med: 1 } }, { finalityThreshold: 2000, ...row }]);
@@ -61,4 +61,13 @@ test('status: from attesting to a link on the other chain', async () => {
   assert.equal((await at({ messages: [{ status: 'complete', forwardState: 'FAILED' }] })).state, 'failed');
   const tx = `0x${'c'.repeat(64)}`;
   assert.equal((await at({ messages: [{ status: 'complete', forwardTxHash: tx }] })).href, `https://sepolia.basescan.org/tx/${tx}`);
+});
+
+test('every chain burns to its own CCTP domain', () => {
+  const want = { base: 6, ethereum: 0, arbitrum: 3, avalanche: 1, optimism: 2, polygon: 7 };
+  assert.deepEqual(Object.keys(CHAINS), Object.keys(want));
+  for (const [chain, domain] of Object.entries(want)) {
+    assert.equal(scValToNative(burnArgs({ from: TESTNET.earnAddress, quote: { chain, amount: 10n, fee: 0n }, to: TO })[2]), domain);
+    assert.match(CHAINS[chain].explorer, /^https:\/\//);
+  }
 });

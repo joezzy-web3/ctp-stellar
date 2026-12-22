@@ -20,6 +20,9 @@ export const CHAINS = {
   base: { name: 'Base', network: 'Base Sepolia', domain: 6, explorer: 'https://sepolia.basescan.org' },
   ethereum: { name: 'Ethereum', network: 'Ethereum Sepolia', domain: 0, explorer: 'https://sepolia.etherscan.io' },
   arbitrum: { name: 'Arbitrum', network: 'Arbitrum Sepolia', domain: 3, explorer: 'https://sepolia.arbiscan.io' },
+  avalanche: { name: 'Avalanche', network: 'Avalanche Fuji', domain: 1, explorer: 'https://testnet.snowtrace.io' },
+  optimism: { name: 'OP', network: 'OP Sepolia', domain: 2, explorer: 'https://sepolia-optimism.etherscan.io' },
+  polygon: { name: 'Polygon', network: 'Polygon Amoy', domain: 7, explorer: 'https://amoy.polygonscan.com' },
 };
 
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');

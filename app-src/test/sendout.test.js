@@ -80,3 +80,11 @@ test('the log holds every send from this wallet, newest first, and downloads saf
   assert.equal(csv.length, 4);
   assert.match(csv[1], /"'=HYPERLINK\(""x""\)"/);
 });
+
+test('every chain has its logo file', async () => {
+  const { existsSync } = await import('node:fs');
+  const html = sendPage({ ...state(), escrow: 'C5' });
+  const files = [...html.matchAll(/src="(\/assets\/chains\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(files.length, 6);
+  for (const f of files) assert.ok(existsSync(new URL(`../../web${f}`, import.meta.url)), f);
+});

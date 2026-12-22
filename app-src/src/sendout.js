@@ -16,8 +16,8 @@ export function archiveSent(escrow, id) {
   saveSent(escrow, id, null);
 }
 
-// Each project's own logo file, unchanged.
-const logo = (chain) => `<img class="clogo" src="/assets/chains/${chain}.svg" alt="" width="20" height="20">`;
+// Each project's own logo; OP publishes its as a PNG.
+const logo = (chain) => `<img class="clogo" src="/assets/chains/${chain}.${chain === 'optimism' ? 'png' : 'svg'}" alt="" width="20" height="20">`;
 
 /** The line on a paid order: only for the wallet that was paid. */
 export function sendLine(state, o) {

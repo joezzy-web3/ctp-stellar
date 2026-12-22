@@ -53,5 +53,5 @@ jobs:
         working-directory: core
       - run: npm ci
       - run: npm test
-      - run: npm ci && npm run build && git add -N ../web && git diff --exit-code -- ../web/app ../web/api
+      - run: npm ci && npm test && npm run build && git add -N ../web && git diff --exit-code -- ../web/app ../web/api
         working-directory: app-src
