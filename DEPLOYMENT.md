@@ -26,6 +26,16 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 **Whoever pays never confirms their own delivery.** A company gives counting to a receiver. A solo buyer uses a second key of its own.
 
+## A payout sent on to Base
+
+The demo supplier sent 1 USDC of its own money from Stellar to Base Sepolia over Circle's CCTP, with `npm run send-out` in `core`. 0.947573 USDC arrived after Circle's 0.052427 fee, as quoted before signing.
+
+| Step | Where | Tx |
+| --- | --- | --- |
+| Allow exactly 1 USDC | Stellar | [c1355a63…](https://stellar.expert/explorer/testnet/tx/c1355a63fb56e3a1c3381d016c4ccfb43a31826e4ca1497e0ccad4a3bd48d7e6) |
+| Burn on Stellar | Stellar | [d2d47efb…](https://stellar.expert/explorer/testnet/tx/d2d47efbbcbebe1604ed6df88223fa870403e6ae50998cdca7003f655f438604) |
+| Delivered by Circle's Forwarding Service | Base Sepolia | [0x86ffa733…](https://sepolia.basescan.org/tx/0x86ffa733e79a3c347999ec99db31811664a87e650c84a805456044eec61dfe59) |
+
 ## Earlier escrows
 
 Each redeploy is a new escrow from new code; the earlier ones stay on testnet, untouched.
