@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const S = 'GDOZXEEIFQWJU3XXJBMH2IYCTC5IKHXSHG5FOWDN3VNUS77B4EYORAJ3';
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+const { lastFourMatch, readForm, saveSent, secondsLeft, sendLine, sendPage } = await import('../src/sendout.js');
+
+const TO = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
+const order = { id: 1, paid: true, supplier: S, amount: '100000000' };
+const state = (x = {}) => ({ escrow: 'C1', explorer: 'https://e', orders: [order], wallet: { address: S, supplier: { payout: S } }, inputs: { 'send-to': TO, 'send-amount': '10' }, send: { order: 1, chain: 'base', to: TO, quote: null, balance: 250000000n }, ...x });
+
+test('only the wallet that was paid gets the button', () => {
+  assert.match(sendLine(state(), order), /Send to another chain/);
+  assert.equal(sendLine(state(), { ...order, paid: false }), '');
+  assert.equal(sendLine(state({ wallet: { address: 'GOTHER' } }), order), '');
+  assert.match(sendLine(state({ wallet: { address: S, supplier: { payout: 'GPAYOUTPAYOUT' } } }), order), /up to that wallet/);
+});
+
+test('the form needs a good address and an amount the wallet holds', () => {
+  assert.equal(readForm(state()).ok, true);
+  assert.match(readForm(state({ inputs: { 'send-to': TO, 'send-amount': '26' } })).why, /holds 25\.00/);
+  assert.equal(readForm(state({ inputs: { 'send-to': '0x1', 'send-amount': '1' } })).ok, false);
+});
+
+test('the preview shows what arrives and waits for the last four characters', () => {
+  const s = state();
+  s.send.quote = { chain: 'base', amount: 100000000n, fee: 524270n, receives: 99475730n, at: Date.now() };
+  const html = sendPage(s);
+  assert.match(html, /9\.947573/);
+  assert.match(html, /data-act="send-go"[^>]*disabled/);
+  s.inputs['send-last4'] = 'eaed';
+  assert.ok(lastFourMatch(s));
+  assert.doesNotMatch(sendPage(s), /data-act="send-go"[^>]*disabled/);
+  s.send.quote.at -= 61_000;
+  assert.equal(secondsLeft(s.send.quote), 0);
+  assert.doesNotMatch(sendPage(s), /send-go/);
+});
+
+test('an order already sent shows its transfer, never the form', () => {
+  const s = state();
+  saveSent('C1', 1, { chain: 'base', to: TO, amount: '100000000', receives: '99475730', burnTx: 'b'.repeat(64), state: 'attesting' });
+  assert.match(sendPage(s), /On its way to Base/);
+  assert.doesNotMatch(sendPage(s), /send-preview|send-go/);
+  assert.match(sendLine(s, order), /follow it/);
+});

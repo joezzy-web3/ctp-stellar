@@ -109,7 +109,7 @@ function roleCard(state, route) {
     .map(([page, label, soon, icon]) => {
       const ic = ICONS[icon] ?? '';
       if (soon) return `<span class="soon">${ic}${esc(label)}</span>`;
-      const on = (route.page || '') === page;
+      const on = (route.page === 'send' ? 'invoices' : route.page || '') === page;
       return `<a href="#/${route.role}${page ? '/' + page : ''}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${ic}${esc(label)}</a>`;
     })
     .join('');

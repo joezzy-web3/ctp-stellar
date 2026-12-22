@@ -4,6 +4,7 @@ import { nextStep, waitingOn } from './steps.js';
 import { esc, short, usdc } from './util.js';
 import { ICONS } from './icons.js';
 import { pageOf } from './orderlist.js';
+import { sendLine } from './sendout.js';
 
 const fmtTime = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
 
@@ -148,6 +149,7 @@ function detail(o, state) {
       ${tile('history', 'History', { act: 'tile-history', oid: o.id })}
       ${tile('link', 'Link', { act: 'tile-link', oid: o.id })}
     </div>
+    ${sendLine(state, o)}
     ${hist}
   </div>`;
 }

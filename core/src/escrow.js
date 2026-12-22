@@ -121,7 +121,8 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     return { ok: true, value: sim.result ? scValToNative(sim.result.retval) : null };
   }
 
-  async function write(method, args, from) {
+  /** `onSent(hash)` runs once the network has the transaction, before it is confirmed. */
+  async function write(method, args, from, { onSent } = {}) {
     if (!sign) throw new Error('read-only: no signer');
     const tx = await build(method, args, from);
     const sim = await rpcServer.simulateTransaction(tx);
@@ -132,6 +133,7 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     const signed = TransactionBuilder.fromXDR(signedXdr, passphrase);
     const sent = await rpcServer.sendTransaction(signed);
     if (sent.status === 'ERROR') throw new Error(`send failed: ${JSON.stringify(sent.errorResult ?? sent)}`);
+    onSent?.(sent.hash);
     for (let i = 0; i < 60; i++) {
       const got = await rpcServer.getTransaction(sent.hash);
       if (got.status === 'SUCCESS') return { hash: sent.hash, value: got.returnValue ? scValToNative(got.returnValue) : null };

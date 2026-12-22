@@ -2,6 +2,7 @@
 import { unitsToUsdc } from '@ctp/core';
 import { niceDateTs } from './dates.js';
 import { accordion } from './orderlist.js';
+import { sendLine } from './sendout.js';
 import { CAST } from './people.js';
 import { USDC_ICON, esc, short } from './util.js';
 
@@ -81,7 +82,7 @@ export function invoicesPage(state) {
       const ready = o.preview?.verdict === 1;
       const payBusy = state.busy === `pay-${o.id}`;
       const action = o.paid
-        ? '<p class="dry ok"><span>✓</span>Paid.</p>'
+        ? `<p class="dry ok"><span>✓</span>Paid.</p>${sendLine(state, o)}`
         : approved && ready
           ? `<p class="dry ok"><span>✓</span>All five checks pass. Don’t wait for the agent: ask the escrow to pay you.</p>
         ${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}

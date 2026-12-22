@@ -109,9 +109,9 @@ export function createSendOut({ sign, server, ...net } = {}) {
       // About an hour, for this amount only.
       return usdc.write('approve', [arg.address(from), arg.address(CCTP.tokenMessenger), arg.i128(quote.amount), nativeToScVal(sequence + 720, { type: 'u32' })], from);
     },
-    async burn(from, quote, to) {
+    async burn(from, quote, to, opt) {
       if (!quoteFresh(quote)) throw new Error('The price is over a minute old. Get a new one first.');
-      return messenger.write('deposit_for_burn_with_hook', burnArgs({ from, quote, to }), from);
+      return messenger.write('deposit_for_burn_with_hook', burnArgs({ from, quote, to }), from, opt);
     },
   };
 }

@@ -2,10 +2,11 @@
 // any Stellar wallet (Varial, xBull, Lobstr, WalletConnect). No backend and no keys here: the contract decides, the wallet signs.
 import { Buffer } from 'buffer';
 import { Asset } from '@stellar/stellar-sdk';
-import { TESTNET, arg, checksFor, deployEscrow, isTemplateEscrow, runTour, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
+import { TESTNET, arg, checksFor, createSendOut, deployEscrow, isTemplateEscrow, quoteFresh, quoteSendOut, runTour, sendOutStatus, show, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
 import { sortOrders } from './orderlist.js';
+import { formHints, lastFourMatch, readForm, saveSent, secondsLeft, sendPage, sentRecord } from './sendout.js';
 import { roleDashboard } from './roledash.js';
 import { judgePage } from './judge.js';
 import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
@@ -59,6 +60,7 @@ const state = {
   invCheck: {},
   picking: false,
   lists: {},
+  send: null,
   earnings: { address: TESTNET.earnAddress, usdc: null },
   tour: { running: false, started: null, steps: [], result: null, error: null },
 };
@@ -80,6 +82,7 @@ function paint() {
   else if (r.page === 'escrows') content = escrowsPage(state);
   else if (r.role === 'supplier' && r.page === 'accept') content = acceptPage(state);
   else if (r.role === 'supplier' && r.page === 'invoices') content = invoicesPage(state);
+  else if (r.role === 'supplier' && r.page === 'send') content = sendPage(state);
   else if (r.role === 'signer' && r.page === 'counts') content = countsPage(state);
   else if (r.role === 'judge') content = judgePage(state);
   else if (['supplier', 'signer', 'referee'].includes(r.role) && !r.page) content = roleDashboard(state, r.role);
@@ -258,7 +261,7 @@ function switchEscrow(id) {
   if (!/^C[A-Z2-7]{55}$/.test(id)) return;
   reader = createEscrow({ ...TESTNET, escrow: id });
   signer = createEscrow({ ...TESTNET, escrow: id, sign: wallet.sign });
-  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, lists: {}, people: null, admin: null, notes: {} });
+  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, lists: {}, send: null, people: null, admin: null, notes: {} });
   store.set('ctp.stellar.escrow.open', id);
   const u = new URL(location.href);
   if (id === TESTNET.escrow) u.searchParams.delete('escrow');
@@ -289,6 +292,125 @@ async function run(key, fn, okText) {
     paint();
   }
 }
+
+// ---------- a paid supplier sends its USDC to another chain ----------
+const sendOut = createSendOut({ ...TESTNET, sign: wallet.sign });
+
+function openSend(o) {
+  state.send = { order: o.id, chain: 'base', to: '', quote: null, from: state.wallet.address, balance: null, busy: null, error: null };
+  Object.assign(state.inputs, { 'send-amount': show(o.amount), 'send-to': '', 'send-last4': '' });
+  sendOut
+    .balance(state.wallet.address)
+    .then((b) => {
+      if (state.send?.order !== o.id) return;
+      state.send.balance = b;
+      // Offer what the wallet still holds when that's less than this order paid.
+      if (b < BigInt(o.amount) && state.inputs['send-amount'] === show(o.amount)) state.inputs['send-amount'] = show(b);
+      paint();
+    })
+    .catch(() => {});
+}
+
+async function previewSend() {
+  const s = state.send;
+  const f = s.quote ? { ok: true, units: s.quote.amount, dest: { address: s.to } } : readForm(state);
+  if (!f.ok || s.busy) return;
+  Object.assign(s, { busy: 'quote', error: null, from: state.wallet.address });
+  paint();
+  try {
+    s.quote = await quoteSendOut({ chain: s.chain, amount: f.units });
+    s.to = f.dest.address;
+    state.inputs['send-last4'] = '';
+  } catch (e) {
+    s.error = sendWords(e);
+  }
+  s.busy = null;
+  paint();
+}
+
+const sendWords = (e) => {
+  const m = String(e?.message ?? e);
+  return /declin|reject|denied|cancel/i.test(m) ? 'You declined in your wallet. Nothing was sent.' : /failed to fetch|fetch failed|network/i.test(m) ? 'The network didn’t answer. Nothing was sent; try again.' : m.slice(0, 180);
+};
+
+async function goSend() {
+  const s = state.send;
+  const { escrow } = state;
+  const from = state.wallet.address;
+  if (s.busy || !s.quote || !lastFourMatch(state)) return;
+  if (from !== s.from || !state.wallet.onTestnet) {
+    s.error = from !== s.from ? 'Your wallet changed since the preview. Go back and check again.' : 'Switch your wallet to Testnet first.';
+    return paint();
+  }
+  if (sentRecord(escrow, s.order)) return paint(); // sent from another tab
+  let sent = null;
+  s.error = null;
+  try {
+    if ((await sendOut.allowance(from)) < s.quote.amount) {
+      state.busy = s.busy = 'approve';
+      paint();
+      await sendOut.approve(from, s.quote);
+    }
+    state.busy = s.busy = 'burn';
+    if (!quoteFresh(s.quote)) {
+      const again = await quoteSendOut({ chain: s.quote.chain, amount: s.quote.amount });
+      const dearer = again.fee > s.quote.fee;
+      s.quote = again;
+      if (dearer) {
+        s.error = 'Circle’s fee went up while you were signing. Nothing was sent; check the new price.';
+        return;
+      }
+    }
+    paint();
+    const q = s.quote;
+    await sendOut.burn(from, q, s.to, {
+      // Saved the moment the network has it, so a closed page or a slow answer can't lead to sending twice.
+      onSent: (hash) => {
+        sent = { chain: q.chain, to: s.to, amount: String(q.amount), receives: String(q.receives), burnTx: hash, state: 'attesting', at: Date.now() };
+        saveSent(escrow, s.order, sent);
+      },
+    });
+  } catch (e) {
+    if (sent && /failed on-chain/.test(String(e?.message))) {
+      saveSent(escrow, s.order, null);
+      s.error = 'Stellar refused the transfer. Nothing left your wallet.';
+    } else if (!sent) s.error = sendWords(e);
+  } finally {
+    state.busy = s.busy = null;
+    paint();
+  }
+}
+
+/** Follows a transfer that's on its way, while its page is open. */
+async function pollSend() {
+  const s = state.send;
+  if (route().page !== 'send' || !s || document.visibilityState !== 'visible') return;
+  const { escrow } = state;
+  const r = sentRecord(escrow, s.order);
+  if (!r || r.destTx) return;
+  // A transaction is only valid for a minute: one Stellar still doesn't know after three never left.
+  const age = Date.now() - r.at;
+  if (r.state === 'attesting' && age > 180_000 && age < 3_600_000) {
+    const tx = await reader.server.getTransaction(r.burnTx).catch(() => null);
+    if (tx?.status === 'NOT_FOUND' || tx?.status === 'FAILED') {
+      saveSent(escrow, s.order, null);
+      Object.assign(s, { quote: null, error: 'That transfer never reached Stellar. Nothing left your wallet; you can send again.' });
+      return paint();
+    }
+  }
+  const st = await sendOutStatus({ hash: r.burnTx, chain: r.chain }).catch(() => null);
+  if (!st || (st.state === r.state && !st.tx)) return;
+  saveSent(escrow, s.order, { ...r, state: st.state, destTx: st.tx ?? null });
+  paint();
+}
+setInterval(pollSend, 5000);
+setInterval(() => {
+  const el = root.querySelector('[data-ttl]');
+  if (!el || !state.send?.quote || state.send.busy) return;
+  const left = secondsLeft(state.send.quote);
+  if (left) el.textContent = `${left} s`;
+  else if (el.textContent !== 'expired') paint();
+}, 1000);
 
 const orderOf = (ev) => state.orders.find((o) => o.id === Number(ev.target.closest('[data-order]').dataset.order));
 
@@ -525,6 +647,26 @@ root.addEventListener('click', async (ev) => {
       rememberEscrow(state.wallet.address, id, 'Opened by address');
       return switchEscrow(id);
     }
+    case 'send-open':
+    case 'send-more': {
+      const o = orderOf(ev);
+      if (act === 'send-more') saveSent(state.escrow, o.id, null);
+      openSend(o);
+      state.focusOrder = o.id;
+      if (location.hash === '#/supplier/send') return paint();
+      location.hash = '#/supplier/send';
+      return;
+    }
+    case 'send-chain':
+      state.send.chain = ev.target.closest('[data-chain]').dataset.chain;
+      return paint();
+    case 'send-preview':
+      return previewSend();
+    case 'send-back':
+      Object.assign(state.send, { quote: null, error: null });
+      return paint();
+    case 'send-go':
+      return goSend();
     case 'feed-all':
       state.feedAll = !state.feedAll;
       return paint();
@@ -620,6 +762,12 @@ root.addEventListener('input', (ev) => {
   const d = state.draft;
   if (t.dataset.in) {
     state.inputs[t.dataset.in] = t.value;
+    if (t.id.startsWith('send-') && state.send) {
+      const h = formHints(state);
+      root.querySelectorAll('[data-hint]').forEach((el) => (el.innerHTML = h[el.dataset.hint]));
+      const b = root.querySelector('[data-need]');
+      if (b) b.disabled = Boolean(state.send.busy) || !(b.dataset.need === 'form' ? h.ok : lastFourMatch(state));
+    }
     if (t.dataset.search) {
       state.lists[t.dataset.search] = { ...state.lists[t.dataset.search], page: 0, opened: undefined };
       paint();
