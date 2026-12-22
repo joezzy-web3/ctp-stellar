@@ -20,6 +20,7 @@ globalThis.Buffer ??= Buffer;
 
 // Which escrow is open: ?escrow=C… in the link, else the last one opened here, else the demo.
 const fromLink = new URLSearchParams(location.search).get('escrow');
+const orderFromLink = Number(new URLSearchParams(location.search).get('order')) || null;
 const startEscrow = [fromLink, store.get('ctp.stellar.escrow.open')].find((e) => e && /^C[A-Z2-7]{55}$/.test(e)) ?? TESTNET.escrow;
 let reader = createEscrow({ ...TESTNET, escrow: startEscrow });
 let signer = createEscrow({ ...TESTNET, escrow: startEscrow, sign: wallet.sign });
@@ -29,7 +30,7 @@ const state = {
   events: [],
   eventsCursor: null,
   eventsError: null,
-  selected: null,
+  selected: orderFromLink,
   error: null,
   loading: true,
   updatedAt: null,
@@ -517,6 +518,27 @@ root.addEventListener('click', async (ev) => {
       }
       rememberEscrow(state.wallet.address, id, 'Opened by address');
       return switchEscrow(id);
+    }
+    case 'tile-invoice': {
+      state.selected = state.focusOrder = Number(ev.target.closest('[data-oid]').dataset.oid);
+      if (location.hash === '#/supplier/invoices') window.dispatchEvent(new HashChangeEvent('hashchange'));
+      else location.hash = '#/supplier/invoices';
+      return;
+    }
+    case 'tile-history': {
+      const id = Number(ev.target.closest('[data-oid]').dataset.oid);
+      state.historyOrder = state.historyOrder === id ? null : id;
+      return paint();
+    }
+    case 'tile-link': {
+      const link = `${shareLink(state.escrow)}&order=${ev.target.closest('[data-oid]').dataset.oid}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        state.flash = { kind: 'ok', text: 'Link to this order copied.' };
+      } catch {
+        state.flash = { kind: 'warn', text: link };
+      }
+      return paint();
     }
     case 'copy-link':
       try {
