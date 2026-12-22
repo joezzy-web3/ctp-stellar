@@ -6,7 +6,7 @@ import { TESTNET, arg, checksFor, createSendOut, deployEscrow, isTemplateEscrow,
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
 import { sortOrders } from './orderlist.js';
-import { formHints, lastFourMatch, readForm, saveSent, secondsLeft, sendPage, sentRecord } from './sendout.js';
+import { archiveSent, formHints, lastFourMatch, readForm, saveSent, secondsLeft, sendPage, sentRecord } from './sendout.js';
 import { roleDashboard } from './roledash.js';
 import { judgePage } from './judge.js';
 import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
@@ -297,7 +297,8 @@ async function run(key, fn, okText) {
 const sendOut = createSendOut({ ...TESTNET, sign: wallet.sign });
 
 function openSend(o) {
-  state.send = { order: o.id, chain: 'base', to: '', quote: null, from: state.wallet.address, balance: null, busy: null, error: null };
+  // No chain is picked for them: a default is how money ends up on the wrong one.
+  state.send = { order: o.id, chain: null, to: '', quote: null, from: state.wallet.address, balance: null, busy: null, error: null };
   Object.assign(state.inputs, { 'send-amount': show(o.amount), 'send-to': '', 'send-last4': '' });
   sendOut
     .balance(state.wallet.address)
@@ -499,6 +500,14 @@ root.addEventListener('click', async (ev) => {
     case 'flash-x':
       state.flash = null;
       return paint();
+    case 'copy-addr':
+      try {
+        await navigator.clipboard.writeText(state.wallet.address);
+        state.flash = { kind: 'ok', text: 'Wallet address copied.' };
+      } catch {
+        state.flash = { kind: 'warn', text: state.wallet.address };
+      }
+      return paint();
     case 'profile':
       return wallet.profile();
     case 'connect':
@@ -650,7 +659,7 @@ root.addEventListener('click', async (ev) => {
     case 'send-open':
     case 'send-more': {
       const o = orderOf(ev);
-      if (act === 'send-more') saveSent(state.escrow, o.id, null);
+      if (act === 'send-more') archiveSent(state.escrow, o.id);
       openSend(o);
       state.focusOrder = o.id;
       if (location.hash === '#/supplier/send') return paint();

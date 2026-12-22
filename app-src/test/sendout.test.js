@@ -5,6 +5,7 @@ const S = 'GDOZXEEIFQWJU3XXJBMH2IYCTC5IKHXSHG5FOWDN3VNUS77B4EYORAJ3';
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
 const { lastFourMatch, readForm, saveSent, secondsLeft, sendLine, sendPage } = await import('../src/sendout.js');
+const { archiveSent, pastSends } = await import('../src/sendout.js');
 
 const TO = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
 const order = { id: 1, paid: true, supplier: S, amount: '100000000' };
@@ -43,4 +44,21 @@ test('an order already sent shows its transfer, never the form', () => {
   assert.match(sendPage(s), /On its way to Base/);
   assert.doesNotMatch(sendPage(s), /send-preview|send-go/);
   assert.match(sendLine(s, order), /follow it/);
+});
+
+test('no chain is picked by default, and nothing goes on without one', () => {
+  const s = state();
+  s.send.chain = null;
+  assert.equal(readForm(s).ok, false);
+  const html = sendPage({ ...s, escrow: 'C2' });
+  assert.match(html, /Pick a chain first/);
+  assert.doesNotMatch(html, /aria-pressed="true"/);
+});
+
+test('sending more keeps the finished transfer and its links', () => {
+  const r = { chain: 'ethereum', to: TO, amount: '10000000', receives: '9499020', burnTx: 'd'.repeat(64), destTx: `0x${'e'.repeat(64)}`, state: 'done' };
+  saveSent('C3', 1, r);
+  archiveSent('C3', 1);
+  assert.deepEqual(pastSends('C3', 1), [r]);
+  assert.match(sendPage({ ...state(), escrow: 'C3' }), /Earlier sends[\s\S]*0\.949902 to Ethereum[\s\S]*sepolia\.etherscan\.io/);
 });

@@ -7,6 +7,18 @@ const key = (escrow, id) => `ctp.stellar.sendout.v1.${escrow}.${id}`;
 export const sentRecord = (escrow, id) => store.get(key(escrow, id));
 export const saveSent = (escrow, id, r) => (r ? store.set(key(escrow, id), r) : store.del(key(escrow, id)));
 
+/** Transfers finished before the latest one, newest first: their links stay after "Send more". */
+const pastKey = (escrow, id) => `${key(escrow, id)}.past`;
+export const pastSends = (escrow, id) => store.get(pastKey(escrow, id), []);
+export function archiveSent(escrow, id) {
+  const r = sentRecord(escrow, id);
+  if (r?.destTx) store.set(pastKey(escrow, id), [r, ...pastSends(escrow, id)].slice(0, 20));
+  saveSent(escrow, id, null);
+}
+
+// Each project's own logo file, unchanged.
+const logo = (chain) => `<img class="clogo" src="/assets/chains/${chain}.svg" alt="" width="20" height="20">`;
+
 /** The line on a paid order: only for the wallet that was paid. */
 export function sendLine(state, o) {
   const w = state.wallet;
@@ -29,7 +41,7 @@ export function readForm(state) {
   } catch (e) {
     why = e.message;
   }
-  return { units, dest, why, ok: !why && dest.ok };
+  return { units, dest, why, ok: Boolean(CHAINS[state.send.chain]) && !why && dest.ok };
 }
 
 const line = (kind, text) => (text ? `<p class="so-msg ${kind}">${esc(text)}</p>` : '');
@@ -61,7 +73,7 @@ export function sendPage(state) {
 function form(state, o, s) {
   const h = formHints(state);
   const nets = Object.entries(CHAINS)
-    .map(([k, c]) => `<button type="button" class="net${k === s.chain ? ' on' : ''}" aria-pressed="${k === s.chain}" data-act="send-chain" data-chain="${k}">${esc(c.name)}</button>`)
+    .map(([k, c]) => `<button type="button" class="net${k === s.chain ? ' on' : ''}" aria-pressed="${k === s.chain}" data-act="send-chain" data-chain="${k}">${logo(k)}${esc(c.name)}</button>`)
     .join('');
   const c = CHAINS[s.chain];
   return `<section id="order-${o.id}" class="rsec act so">
@@ -69,11 +81,11 @@ function form(state, o, s) {
     <div class="nets">${nets}</div>
     <label class="fld"><span>Amount, USDC</span><input id="send-amount" data-in="send-amount" class="num" inputmode="decimal" autocomplete="off" value="${esc(state.inputs['send-amount'] ?? '')}"></label>
     <div data-hint="amount">${h.amount}</div>
-    <label class="fld"><span>Your address on ${esc(c.name)}</span><input id="send-to" data-in="send-to" class="mono" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x…" value="${esc(state.inputs['send-to'] ?? '')}"><small>Test network: ${esc(c.network)}</small></label>
+    <label class="fld"><span>Your address on ${c ? esc(c.name) : 'that chain'}</span><input id="send-to" data-in="send-to" class="mono" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x…" value="${esc(state.inputs['send-to'] ?? '')}"><small>${c ? `Test network: ${esc(c.network)}` : 'Pick a chain first.'}</small></label>
     <div data-hint="to">${h.to}</div>
     ${line('no', s.error)}
     <div class="acts end"><button type="button" class="btn pri" data-act="send-preview" data-need="form" ${h.ok && !s.busy ? '' : 'disabled'}>${s.busy ? 'Getting the price…' : 'Preview'}</button></div>
-  </section>`;
+  </section>${past(state, o)}`;
 }
 
 function preview(state, s) {
@@ -87,10 +99,10 @@ function preview(state, s) {
     : '<button type="button" class="btn pri" data-act="send-preview">Get a new price</button>';
   return `<section class="rsec act so">
     <div class="rsec-h"><h2>Check before you send</h2><span class="hint">Nothing has moved yet</span></div>
-    <div class="so-big"><small>Arrives on ${esc(c.name)}</small><b>${esc(show(q.receives))} <i>USDC</i></b><p>${esc(show(q.amount))} sent − ${esc(show(q.fee))} Circle fee</p></div>
+    <div class="so-big"><small>${logo(q.chain)}Arrives on ${esc(c.name)}</small><b>${esc(show(q.receives))} <i>USDC</i></b><p>${esc(show(q.amount))} sent − ${esc(show(q.fee))} Circle fee</p></div>
     <p class="so-adr"><b>${esc(s.to.slice(0, 6))}</b>${esc(mid)}<b>${esc(s.to.slice(-4))}</b></p>
     ${line('warn', checkDestination(s.to).warn)}
-    <ul class="rw"><li><span>Network</span><b>${esc(c.network)}</b></li><li><span>Price held</span><b data-ttl>${left ? `${left} s` : 'expired'}</b></li><li><span>Signatures</span><b>2, in your wallet</b></li></ul>
+    <ul class="rw"><li><span>Network</span><b class="so-net">${logo(q.chain)}${esc(c.network)}</b></li><li><span>Price held</span><b data-ttl>${left ? `${left} s` : 'expired'}</b></li><li><span>Signatures</span><b>2, in your wallet</b></li></ul>
     <p class="dry warn"><span>!</span>This can’t be undone. Only send to a wallet you control.</p>
     <label class="so-l4"><span>Type the last 4 characters of the address</span><input id="send-last4" data-in="send-last4" class="mono" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(state.inputs['send-last4'] ?? '')}"></label>
     ${line('no', s.error)}
@@ -104,7 +116,7 @@ function following(state, o, r) {
   const on = r.state === 'delivering' || r.destTx;
   const row = (done, text, link = '') => `<li class="${done ? 'ok' : ''}"><i>${done ? '✓' : ''}</i><span>${text}</span>${link}</li>`;
   return `<section id="order-${o.id}" class="rsec act so">
-    <div class="rsec-h"><h2>${r.destTx ? `Arrived on ${esc(c.name)}` : `On its way to ${esc(c.name)}`}</h2><span class="hint">Order #${o.id}</span></div>
+    <div class="rsec-h"><h2 class="so-net">${logo(r.chain)}${r.destTx ? `Arrived on ${esc(c.name)}` : `On its way to ${esc(c.name)}`}</h2><span class="hint">Order #${o.id}</span></div>
     <ul class="so-steps" aria-live="polite">
       ${row(true, `${esc(show(r.amount))} USDC left Stellar`, stellar(r.burnTx))}
       ${row(on, on ? 'Circle confirmed it' : 'Waiting for Circle to confirm')}
@@ -113,5 +125,14 @@ function following(state, o, r) {
     <p class="so-adr">${esc(r.to)}</p>
     ${r.state === 'failed' ? line('no', 'Circle couldn’t deliver it. The money isn’t lost: anyone can finish the delivery with the Stellar transaction above.') : r.destTx ? '' : '<p class="aside">You can close this page; it keeps going.</p>'}
     <div class="acts end">${r.destTx ? `<button type="button" class="btn line" data-act="send-more" data-order="${o.id}">Send more</button>` : ''}<a class="btn line" href="#/supplier/invoices">Done</a></div>
-  </section>`;
+  </section>${past(state, o)}`;
+}
+
+function past(state, o) {
+  const list = pastSends(state.escrow, o.id).filter((r) => CHAINS[r.chain]);
+  if (!list.length) return '';
+  const rows = list
+    .map((r) => `<li><span class="so-net">${logo(r.chain)}${esc(show(r.receives))} to ${esc(CHAINS[r.chain].name)}</span><span><a href="${esc(state.explorer)}/tx/${esc(r.burnTx)}" target="_blank" rel="noopener">Stellar ↗</a> <a href="${esc(CHAINS[r.chain].explorer)}/tx/${esc(r.destTx)}" target="_blank" rel="noopener">${esc(CHAINS[r.chain].name)} ↗</a></span></li>`)
+    .join('');
+  return `<section class="rsec act so"><div class="rsec-h"><h2>Earlier sends</h2><span class="hint">In this browser</span></div><ul class="so-past">${rows}</ul></section>`;
 }

@@ -115,7 +115,7 @@ function roleCard(state, route) {
     .join('');
   return `
   <aside class="rc">
-    <div class="rc-h"><span class="av">${esc(r.name[0])}</span><div><b>${esc(r.name)}</b><span class="mono">${esc(who)}</span></div></div>
+    <div class="rc-h"><span class="av">${esc(r.name[0])}</span><div><b>${esc(r.name)}</b><span class="mono">${esc(who)}${w.address && route.role !== 'judge' ? `<button type="button" class="rc-copy" data-act="copy-addr" aria-label="Copy your wallet address" title="Copy your wallet address">${ICONS.copy}</button>` : ''}</span></div></div>
     ${note}
     <nav aria-label="${esc(r.name)}">${nav}</nav>
     <div class="rc-esc"><a href="${esc(state.explorer)}/contract/${esc(state.escrow)}" target="_blank" rel="noopener">${state.escrow === state.demoEscrow ? 'Demo escrow' : 'Escrow'} <span class="mono">${esc(short(state.escrow))}</span> ↗</a><a class="rc-switch" href="#/${route.role}/escrows">Switch or start one</a></div>
