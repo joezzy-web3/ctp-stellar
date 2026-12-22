@@ -39,9 +39,9 @@ for (const [name, t] of Object.entries(people)) {
 
 // Paid in test XLM, so the run needs nobody’s USDC.
 const { escrow } = await deployEscrow({ admin: pk('buyer'), sign, server, token: Asset.native().contractId(TESTNET.passphrase) });
-const listed = Date.now();
 const esc = createEscrow({ ...TESTNET, escrow, source: pk('buyer'), sign, server });
 await esc.write('setup', [arg.signers([]), arg.addresses([pk('agent')]), arg.addresses([pk('supplier')])], pk('buyer'));
+const listed = Date.now(); // the supplier's payout hold starts once this lands
 let r = await esc.write('add_signer', [arg.address(addr.receiver), arg.role(1)], pk('buyer'));
 say('The buyer lists the receiver’s fingerprint account', r.hash);
 
@@ -70,7 +70,7 @@ say('Both counts are on-chain and agree');
 const invoice = Buffer.from(hash(Buffer.from(`INVOICE TOUCH-${id}`))).toString('hex');
 await esc.write('submit_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(invoice), arg.i128(order.amount)], pk('agent'));
 await esc.write('approve_invoice', [arg.address(pk('supplier')), arg.u64(id), arg.bytes32(invoice), arg.i128(order.amount)], pk('supplier'));
-await new Promise((ok) => setTimeout(ok, Math.max(0, 65_000 - (Date.now() - listed)))); // the supplier's 60 s payout hold
+await new Promise((ok) => setTimeout(ok, Math.max(0, 75_000 - (Date.now() - listed)))); // 60 s, with room to spare: asking right as it ends can fail
 r = await esc.executePayment(pk('agent'), id, Buffer.from(Keypair.random().rawPublicKey()).toString('hex'));
 must((await esc.preview(id)).paid, 'the order was not paid');
 say('Cleared: the supplier is paid', r.hash);
