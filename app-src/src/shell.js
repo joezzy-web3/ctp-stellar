@@ -76,6 +76,7 @@ function tabs(role) {
 function walletButton(w) {
   if (w.busy) return '<button type="button" class="btn line" disabled>Opening your wallet…</button>';
   if (!w.address) return '<button type="button" class="btn line" data-act="connect">Connect wallet</button>';
+  if (w.silent) return '<button type="button" class="btn line" data-act="connect" title="Your wallet is locked, or on an account that hasn’t connected here">Reconnect wallet</button>';
   return `<button type="button" class="btn line mono" data-act="profile" title="Your wallet: copy the address or disconnect">${esc(short(w.address))}</button>`;
 }
 
@@ -101,6 +102,7 @@ function roleCard(state, route) {
     const mine = walletRoles(state);
     const label = w.role ? ROLE[w.role] : null;
     if (!w.onTestnet) note = '<p class="rc-note warn">Your wallet is not on Testnet. Switch it in the wallet’s settings.</p>';
+    else if (w.touch) note = `<p class="rc-note${mine.includes('signer') || state.orders.some((o) => o.receiver === w.address || o.approver === w.address) ? ' ok' : ''}">Fingerprint account. It only counts; it never holds money.</p>`;
     else if (mine.includes(route.role)) note = `<p class="rc-note ok">This wallet is the ${esc(label && route.role === 'signer' ? label.toLowerCase() : r.name.toLowerCase())} here.</p>`;
     else if (['buyer', 'supplier', 'signer'].includes(route.role))
       note = `<p class="rc-note">This wallet isn’t the ${esc(r.name.toLowerCase())} on this escrow${label ? `; it’s a ${esc(label.toLowerCase())}` : ''}. You can look; signing needs the right wallet.</p>`;

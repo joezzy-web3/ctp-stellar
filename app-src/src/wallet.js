@@ -68,40 +68,49 @@ export async function sign(txXdr, { networkPassphrase, address }) {
   }
 }
 
-/** Follows account and network changes, and disconnects, from whichever wallet is in use. */
-export async function follow(cb, onDisconnect) {
+/**
+ * Asks Varial which account is active, without ever opening a window. The kit's own fetchAddress
+ * asks for permission too, so calling it on a timer opened a new Varial window every tick while the
+ * wallet was locked or on an account this page hadn't met. Returns null when Varial won't say.
+ */
+export async function quietAccount(K) {
+  try {
+    const { address } = await K.selectedModule.getAddress({ skipRequestAccess: true });
+    if (!address) return null;
+    const n = await K.getNetwork().catch(() => null);
+    return { address, onTestnet: !n?.networkPassphrase || n.networkPassphrase === TESTNET.passphrase, network: 'testnet' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Follows account and network changes, and disconnects, from whichever wallet is in use.
+ * `current()` is what the page shows now: { address, onTestnet }. `onSilent(true)` means the wallet
+ * is locked or on an account that hasn't connected here; the person reconnects with a click.
+ */
+export async function follow({ current, onChange, onDisconnect, onSilent }) {
   const { K, KitEventType } = await kit();
-  let last = '';
+  const tell = (w) => {
+    const now = current();
+    if (now.address && (w.address !== now.address || w.onTestnet !== now.onTestnet)) onChange(w);
+  };
   const off1 = K.on(KitEventType.STATE_UPDATED, (e) => {
     const { address, networkPassphrase } = e.payload ?? {};
-    if (!address) return;
-    const key = `${address}|${networkPassphrase}`;
-    if (key === last) return;
-    const first = last === '';
-    last = key;
-    if (!first) cb({ address, onTestnet: !networkPassphrase || networkPassphrase === TESTNET.passphrase, network: 'testnet' });
+    if (address) tell({ address, onTestnet: !networkPassphrase || networkPassphrase === TESTNET.passphrase, network: 'testnet' });
   });
-  const off2 = K.on(KitEventType.DISCONNECT, () => {
-    last = '';
-    onDisconnect?.();
-  });
-  // Varial doesn't always tell the kit when you switch accounts inside it; ask it quietly.
+  const off2 = K.on(KitEventType.DISCONNECT, () => onDisconnect?.());
+  // Varial doesn't always tell the kit when you switch accounts inside it, so look, quietly.
   // Only Varial: other wallets (Albedo) would open a window each time they're asked.
+  let looking = false;
   const poll = setInterval(async () => {
     const id = String(K.selectedModule?.productId ?? '');
-    if (!/varial|freighter/i.test(id) || document.visibilityState !== 'visible') return;
-    try {
-      const { address } = await K.fetchAddress();
-      if (!address) return;
-      const n = await K.getNetwork().catch(() => ({}));
-      const key = `${address}|${n?.networkPassphrase ?? ''}`;
-      if (last && key !== last) {
-        last = key;
-        cb({ address, onTestnet: !n?.networkPassphrase || n.networkPassphrase === TESTNET.passphrase, network: 'testnet' });
-      } else last ||= key;
-    } catch {
-      /* the wallet is locked or busy; try again next tick */
-    }
+    if (looking || !current().address || !/varial|freighter/i.test(id) || document.visibilityState !== 'visible') return;
+    looking = true;
+    const w = await quietAccount(K);
+    looking = false;
+    onSilent?.(!w);
+    if (w) tell(w);
   }, 2500);
   return () => {
     off1();

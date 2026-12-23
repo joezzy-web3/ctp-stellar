@@ -180,7 +180,7 @@ async function readWallet(w) {
   if (state.escrow !== TESTNET.escrow) rememberEscrow(w.address, state.escrow);
   const role = await reader.signerRole(w.address).catch(() => null);
   const supplier = await reader.supplier(w.address).catch(() => null);
-  state.wallet = { ...state.wallet, ...w, role, supplier, busy: false };
+  state.wallet = { ...state.wallet, ...w, role, supplier, busy: false, silent: false };
 }
 
 // ---------- the new-order steps ----------
@@ -206,7 +206,7 @@ async function next() {
         if (no) return fail(no);
         // Listing is the admin's call. Never swap a role someone already holds.
         if (has == null && state.wallet.address === state.admin) state.toList = { account, role };
-        return fail(`That ${name} address isn’t listed as ${role === 1 ? 'a receiver' : 'an approver'} on this escrow.`);
+        return fail(`That ${name} address isn’t listed as ${role === 1 ? 'a receiver' : 'an approver'} on this escrow.${!state.wallet.address ? ' Connect the buyer’s wallet, then press Next to list it.' : has == null && !state.toList ? ' Only the buyer can list it.' : ''}`);
       }
       if (!(await reader.isAgent(d.agent.trim()))) return fail('That agent isn’t listed on this escrow.');
     }
@@ -954,18 +954,23 @@ let following = false;
 function followWallet() {
   if (following) return;
   following = true;
-  wallet.follow(async (w) => {
-    if (!state.wallet.address) return;
+  wallet.follow({ current: () => (state.wallet.touch ? {} : state.wallet), onSilent: (silent) => {
+    if (Boolean(state.wallet.silent) === silent) return;
+    state.wallet.silent = silent;
+    paint();
+  }, onChange: async (w) => {
+    if (!state.wallet.address || state.wallet.touch) return;
     state.notes = {};
     await readWallet(w);
     state.flash = { kind: 'ok', text: `Switched to ${w.address.slice(0, 4)}…${w.address.slice(-4)}${w.onTestnet ? '' : ' (not on Testnet)'}.` };
     if (route().page === 'new' && state.draft.step === 3) dryRun();
     paint();
-  }, () => {
+  }, onDisconnect: () => {
+    if (state.wallet.touch) return;
     state.wallet = { address: null, onTestnet: true, role: null, supplier: null, busy: false };
     state.flash = { kind: 'ok', text: 'Wallet disconnected.' };
     paint();
-  });
+  } });
 }
 setInterval(() => {
   if (document.visibilityState === 'visible' && !state.signing && !state.busy && !state.picking) load();
