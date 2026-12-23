@@ -13,7 +13,7 @@ import { PLAN, RICE, WHO, cliSigner, localKit, play, total } from './demo-orders
 
 const root = new URL('../../', import.meta.url).pathname;
 // The demo receiver's fingerprint account. A new phone: PHONE=C… npm run go-live
-const PHONE = process.env.PHONE || 'CCPBCBMQBTFJGT2XQCJD3Q2FYHKWWUE5DHWNHHPK4GPFYCC364VRRTZF';
+let PHONE = process.env.PHONE || 'CDWUJ67QDL3E7KOLPXMV7EGA6RJBXFMYY2NV5N6CU62HDQQ4EDK52LVH';
 const APPROVER = 'GBTBFVVDS4GJJO2N4SMPVWRPAIE3IHCF2O3TSPZGLFDSFLOZOODXMFV6';
 const HOLD_SECS = 60;
 const WASM = join(root, 'target/wasm32v1-none/release/ctp_escrow.wasm');
@@ -31,7 +31,6 @@ async function usdcOf(server, who) {
 
 async function main() {
   const { cli, keys, sign } = cliSigner();
-  Address.fromString(PHONE);
   const kit = localKit((t, h) => {
     done.txs.push([t, h]);
     save();
@@ -39,6 +38,10 @@ async function main() {
   const file = join(kit.home, 'go-live.json');
   const done = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { txs: [] };
   const save = () => writeFileSync(file, JSON.stringify(done, null, 2));
+  // Remembered, so a second run needs no PHONE=.
+  PHONE = process.env.PHONE || done.phone || PHONE;
+  Address.fromString(PHONE);
+  done.phone = PHONE;
   const old = createEscrow({ ...TESTNET, sign });
 
   console.log('\n1/5 Building the contract');
@@ -48,7 +51,19 @@ async function main() {
   if (wasm === TESTNET.wasmHash && !done.escrow) throw new Error('This code is already live. Pull the latest code first (git pull). Nothing was sent.');
 
   console.log('\n2/5 Checking the buyer’s test USDC');
-  const orders = done.escrow ? await createEscrow({ ...TESTNET, escrow: done.escrow }).orders() : [];
+  const mine = done.escrow && createEscrow({ ...TESTNET, escrow: done.escrow, sign });
+  let orders = mine ? await mine.orders() : [];
+  if (orders.some((o) => o.title === RICE.title && !o.refunded && o.receiver !== PHONE)) {
+    // That order names another phone. Take the money back and start on a clean escrow.
+    for (const o of orders.filter((x) => !x.paid && !x.refunded)) {
+      if (o.accepted) await mine.write('release_to_buyer', [arg.address(WHO.supplier), arg.u64(o.id)], WHO.supplier);
+      else await mine.write('refund', [arg.u64(o.id)], WHO.buyer);
+      console.log(`✓ order #${o.id}: ${unitsToUsdc(o.amount)} USDC back to the buyer`);
+    }
+    Object.assign(done, { escrow: null, ready: false, txs: [] });
+    save();
+    orders = [];
+  }
   const need = [RICE, ...PLAN].filter((p) => !orders.some((o) => o.title === p.title && !o.refunded)).reduce((a, p) => a + BigInt(total(p)), 0n);
   let have = await usdcOf(old.server, WHO.buyer);
   if (have < need && done.escrow !== TESTNET.escrow) {

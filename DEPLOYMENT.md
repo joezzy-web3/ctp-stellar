@@ -4,9 +4,9 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 | What | Value |
 | --- | --- |
-| Escrow contract (current) | [`CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W`](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) |
-| Wasm hash | `608007d5062dc5a6d36f2078d84c59a61ad764b505117798c6427df64f1d2544` (stellar-cli 30.1.0, soroban-sdk 30.1.0) |
-| Deployed with `scripts/deploy-testnet.sh` | upload [d2af8d9b…](https://stellar.expert/explorer/testnet/tx/d2af8d9bffc0de42051e8997ed85d833236655ed380af4330f99fe02953e0e6b) · deploy [2370968b…](https://stellar.expert/explorer/testnet/tx/2370968bbd4a2730bf7536d5af45f94b03c331fd3a4a51401a0a91be33ebaabc) · setup [35513098…](https://stellar.expert/explorer/testnet/tx/35513098be9ddad8f7b32ba533dd3b65e785e4379a6b3eccf75238a9e1cddbd3) |
+| Escrow contract (current) | [`CCJEIVBDE7UDXRCPX6UV7NYDKVEUJO7GZ6BCNWSPEU5DJCHIUZ2QOVEN`](https://stellar.expert/explorer/testnet/contract/CCJEIVBDE7UDXRCPX6UV7NYDKVEUJO7GZ6BCNWSPEU5DJCHIUZ2QOVEN) |
+| Wasm hash | `56c09fbffbe24b3fc751e79e3c06593c8ce9164d6a4c2551de786af9ae174aa4` (stellar-cli 30.1.0, soroban-sdk 30.1.0) |
+| Deployed with `npm run go-live` | deploy [43d8e037…](https://stellar.expert/explorer/testnet/tx/43d8e03792799a80beac82ca49dd9b39b0fa79a91ee2a032751894cbb0376661) · setup [9377952c…](https://stellar.expert/explorer/testnet/tx/9377952c24890f7a90bff3cb187e472e42752513839e0f0ae69667ea85695929) |
 | Token | Circle testnet USDC via its Stellar Asset Contract `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Hold on new payout accounts | 60 s on testnet (24 h with the `mainnet` feature) |
 
@@ -28,42 +28,42 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 ## Order #1 on the current escrow, counted by fingerprint
 
-23 December 2026: 10 bags of rice, 10.00 USDC. The receiver was a person with a phone and no wallet. The supplier delivered in person, so it counted for its own side.
+23 December 2026: 10 bags of rice, 10.00 USDC. The receiver was a person with a phone and no wallet. The supplier delivered in person, so it counted for its own side. The other steps were signed by the Stellar CLI from its key store, with `npm run go-live` in `core`.
 
 | Step | Who | Result | Tx |
 | --- | --- | --- | --- |
-| Accept | Supplier | Agrees the date, names itself to count its side | [d71f2c93…](https://stellar.expert/explorer/testnet/tx/d71f2c93d6f7f20c0459b1f6decbe23d262e582c10dcb59e103a808d5f3bbc02) |
-| Count | Receiver, by fingerprint, from `CCPBCBMQBTFJGT2XQCJD3Q2FYHKWWUE5DHWNHHPK4GPFYCC364VRRTZF` | 10, sealed then unsealed | [the account's activity](https://stellar.expert/explorer/testnet/contract/CCPBCBMQBTFJGT2XQCJD3Q2FYHKWWUE5DHWNHHPK4GPFYCC364VRRTZF) |
-| Count | Supplier, from its wallet | 10, sealed then unsealed | [63c1f1f5…](https://stellar.expert/explorer/testnet/tx/63c1f1f585efe62eab829c9811010be5dcbfc11c3ec9bbf02af82fd57d4307a8) · [d6d76a2d…](https://stellar.expert/explorer/testnet/tx/d6d76a2d960713e5c21ddfdf8066841c0b4c42d4020e02c5239b92ddfe62aaa6) |
-| Submit invoice | Agent, asked from Claude | Fingerprint `29f9b0c6…` and 10.00 USDC on-chain | [c60405fc…](https://stellar.expert/explorer/testnet/tx/c60405fcb3ce54e16e0bccf6f7cec12d05ea229d1474d1c7f23fb08b48f3dbc1) |
-| Ask to pay, too early | Agent | Dry run says Held: the supplier hasn't approved | nothing sent |
-| Approve | Supplier | This invoice, this amount | [78848eec…](https://stellar.expert/explorer/testnet/tx/78848eec3c08bf47c9a3ee8990842046a613400b57c6dc7d2020d56951bb2b25) |
-| Pay | Agent | Cleared: 10.00 USDC to the supplier's payout account | [5f55e51e…](https://stellar.expert/explorer/testnet/tx/5f55e51edecc072dcf6342824116c7d7eb3d4d0c2769bdad051fce63bb69078c) |
+| Create | Buyer | Locks 10.00 USDC | [13c13ff8…](https://stellar.expert/explorer/testnet/tx/13c13ff869fde7c0113308e5d4767a64587b9c86f25b14721658524ccfcc892b) |
+| Accept | Supplier | Agrees the date and the referee, names itself to count its side | [309cd75b…](https://stellar.expert/explorer/testnet/tx/309cd75b263b6679f4a42d62baf5d84c39c5bec4e24da9e15bfd821c822e68a2) |
+| Count | Supplier | 10, sealed then unsealed | [62d18405…](https://stellar.expert/explorer/testnet/tx/62d18405ee6e0b35af0ee89d299b7a233c154f7a77e07deb1a956a7ba3e6e2e6) · [ffc751ef…](https://stellar.expert/explorer/testnet/tx/ffc751effeba7c34629a6f4c973dcd7a3b1634250280bf32e0980b9b384decb7) |
+| Count | Receiver, by fingerprint, from `CDWUJ67QDL3E7KOLPXMV7EGA6RJBXFMYY2NV5N6CU62HDQQ4EDK52LVH` | 10, sealed then unsealed | [the account's activity](https://stellar.expert/explorer/testnet/contract/CDWUJ67QDL3E7KOLPXMV7EGA6RJBXFMYY2NV5N6CU62HDQQ4EDK52LVH) |
+| Submit invoice | Agent | Fingerprint and 10.00 USDC on-chain | [bb28fb4d…](https://stellar.expert/explorer/testnet/tx/bb28fb4d0e35d817e4186572bf85b3818e82a15ca7e8e2253595694d19bc8501) |
+| Approve | Supplier | This invoice, this amount | [e67246ae…](https://stellar.expert/explorer/testnet/tx/e67246ae9713c89531276ed807fac21008369c8382a13931789b4d1adfc69eb0) |
+| Pay | Agent | Cleared: 10.00 USDC to the supplier's payout account | [e3221e29…](https://stellar.expert/explorer/testnet/tx/e3221e2982a3b06cec84766eefd53b4caee762bdc6ebe8278099a739bcc661e3) |
 
 The same flow runs unattended on testnet in the [`live`](https://github.com/joezzy-web3/ctp-stellar/actions/workflows/live.yml) workflow, with software passkeys (`npm run touch-live` in `app-src`).
 
 ## Order #2, left open: waiting for the supplier
 
-4 drums of palm oil, 8.00 USDC, due 31 January 2027. Both sides counted 4 and the invoice is filed. The supplier hasn't approved, so the money stays where it is, whoever asks. Made with `npm run demo-orders` in `core`.
+4 drums of palm oil, 8.00 USDC, due 31 January 2027. Both sides counted 4 and the invoice is filed. The supplier hasn't approved, so the money stays where it is, whoever asks.
 
 | Step | Tx |
 | --- | --- |
-| Buyer locks 8.00 USDC | [bfd63de0…](https://stellar.expert/explorer/testnet/tx/bfd63de05d09bc612b5d75a2e3e79e2cad2f05e7cb2a5552f3f5a2c9507d7b25) |
-| Supplier accepts | [c8d253d0…](https://stellar.expert/explorer/testnet/tx/c8d253d06a2077659e7ba293d12ef222cc45797d53d60488163005644b10419a) |
-| Receiver seals | [4437b6b6…](https://stellar.expert/explorer/testnet/tx/4437b6b67a2e54556c89f306c3e94a25d60c0be65d2969d6904da771f2e1e1b6) |
-| Rep seals | [ca2d3044…](https://stellar.expert/explorer/testnet/tx/ca2d30449e13a031a6ca46ae5dab5931000e0059ef9fada386b728725327673f) |
-| Receiver unseals: 4 | [c037160d…](https://stellar.expert/explorer/testnet/tx/c037160d7c0be3b85b92801ef906828183399219c09282c708fd88bd1b02d616) |
-| Rep unseals: 4 | [00f48823…](https://stellar.expert/explorer/testnet/tx/00f48823c608815598a68716e201d1adc7590ce5cd4a5a4e66c6414cffcde89d) |
-| Agent submits the invoice | [d0e61532…](https://stellar.expert/explorer/testnet/tx/d0e61532b8c446daf022fccce39857a51decb7dab7c184ee3edac1777f5f4994) |
+| Buyer locks 8.00 USDC | [71614d8f…](https://stellar.expert/explorer/testnet/tx/71614d8fbb12cb8b2270455ce3581dd3a54b39ae5e52cd6b30323df4fc252516) |
+| Supplier accepts | [40c8f4f8…](https://stellar.expert/explorer/testnet/tx/40c8f4f863017bfbebe865270d7748a0098aa47fef4ee23db767cd37f84d716e) |
+| Receiver seals | [69f211bf…](https://stellar.expert/explorer/testnet/tx/69f211bf79eeb2715376432c038281458267ca6adc4d57347feea93fad32f838) |
+| Rep seals | [b50f728f…](https://stellar.expert/explorer/testnet/tx/b50f728f4cfdc1b76dfce0b7afa35cd210b5aaa8c737f4af59cbdc9c81d910fb) |
+| Receiver unseals: 4 | [7e7e3965…](https://stellar.expert/explorer/testnet/tx/7e7e3965d875337ddfa7956bd8a06333c6b43d1fdc13bb21caaa096d2ae98e2a) |
+| Rep unseals: 4 | [66be9e78…](https://stellar.expert/explorer/testnet/tx/66be9e78798f3f3ba65b14f720113e70b84c89e81ca9e504261be2e4e4c337ff) |
+| Agent submits the invoice | [c1f32e1d…](https://stellar.expert/explorer/testnet/tx/c1f32e1dd53a3b1a7e58e428d026e0b9535bf25a1dc7694cf7b1c0c71d051441) |
 
 ## Order #3, left open: waiting for the count
 
-5 bags of cement, 5.00 USDC, due 31 January 2027. Accepted, with the money locked and nothing counted yet. Also made with `npm run demo-orders`.
+5 bags of cement, 5.00 USDC, due 31 January 2027. Accepted, with the money locked and nothing counted yet.
 
 | Step | Tx |
 | --- | --- |
-| Buyer locks 5.00 USDC | [927417b3…](https://stellar.expert/explorer/testnet/tx/927417b341786c9a4684bbd7058e0887ccf0e45f26c70d7535986d1e01049ff5) |
-| Supplier accepts | [2ddfd628…](https://stellar.expert/explorer/testnet/tx/2ddfd628fcea18593ec9c719bad6bf5e56a7447eb20cbc526df308cc0a4786ef) |
+| Buyer locks 5.00 USDC | [11248f77…](https://stellar.expert/explorer/testnet/tx/11248f77b802fdd01d9844a31c4d91dfaaec80807548d616ce926e42955e6835) |
+| Supplier accepts | [ff77c1c7…](https://stellar.expert/explorer/testnet/tx/ff77c1c7ed17f7e9cc10056ac207cbd8b916878c9abaa5132314ca1397f1ac87) |
 
 ## Payouts sent on to other chains
 
@@ -82,9 +82,10 @@ The demo supplier sent its own USDC on from Stellar over Circle's CCTP. Each del
 
 ## Earlier escrows
 
-Each redeploy is a new escrow from new code; the earlier ones stay on testnet, untouched.
+Each redeploy is a new escrow from new code; the earlier ones stay on testnet.
 
-- **Second escrow** [`CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX`](https://stellar.expert/explorer/testnet/contract/CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX) (wasm `fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70`): added order titles. The current escrow keeps its rules and adds one: **the referee rules on evidence**. It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed (`CountsStillSealed` #44 otherwise). Deploy: upload [faa07c05…](https://stellar.expert/explorer/testnet/tx/faa07c054b8c0dd88a7c876c568859e68c6703b86b2e995f7e3cc82141dc48d1) · deploy [a9a28c0a…](https://stellar.expert/explorer/testnet/tx/a9a28c0a326e1b170d86f8df0076b12df6ceb35b41b5ea2a57760355a12c0dae) · setup [e9b96ef7…](https://stellar.expert/explorer/testnet/tx/e9b96ef708aad8ad02dedee3489ed9a8d738232f57221a5b79f10fbe5655b9dd).
+- **Third escrow** [`CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W`](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) (wasm `608007d5062dc5a6d36f2078d84c59a61ad764b505117798c6427df64f1d2544`): the one in the [demo video](https://youtu.be/DapQcihztm4). Its order #1 was also counted by fingerprint and [paid](https://stellar.expert/explorer/testnet/tx/5f55e51edecc072dcf6342824116c7d7eb3d4d0c2769bdad051fce63bb69078c). The current escrow keeps its payment checks and tightens who can do what: the supplier's acceptance names the referee, a rep's sealed count alone blocks a refund, an approver counts only inside its window, dates stop at a year, and the buyer's own account can never count or rule.
+- **Second escrow** [`CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX`](https://stellar.expert/explorer/testnet/contract/CDOBS3GS243EKBNTCL5WCQVKPANNDDBRUCO36GYONDO5WCWRST6OF7LX) (wasm `fdd75039a82635c783b68c7b7b721a292b356c9650825934eebd1e8a0cb0ef70`): added order titles. The third escrow kept its rules and added one: **the referee rules on evidence**. It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed (`CountsStillSealed` #44 otherwise). Deploy: upload [faa07c05…](https://stellar.expert/explorer/testnet/tx/faa07c054b8c0dd88a7c876c568859e68c6703b86b2e995f7e3cc82141dc48d1) · deploy [a9a28c0a…](https://stellar.expert/explorer/testnet/tx/a9a28c0a326e1b170d86f8df0076b12df6ceb35b41b5ea2a57760355a12c0dae) · setup [e9b96ef7…](https://stellar.expert/explorer/testnet/tx/e9b96ef708aad8ad02dedee3489ed9a8d738232f57221a5b79f10fbe5655b9dd).
 
 ### The first escrow
 

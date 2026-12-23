@@ -13,7 +13,7 @@ In November 2024 an AI agent called Freysa was guarding about $47,000 with one r
 
 **Clear to Pay puts the check back, in a Soroban contract.** A buyer locks USDC against a purchase order. The agent does the paperwork: it reads the invoice, files it and asks for payment. The contract pays the supplier only when five checks pass, and the agent can't get past them alone.
 
-**[Watch the demo](https://youtu.be/DapQcihztm4)** (3½ minutes) · **[Try to rob it](https://cleartopay-stellar.vercel.app/app/#/judge)** (one button, no wallet) · [Open the app](https://cleartopay-stellar.vercel.app/app/) · [See the contract](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) · [Every transaction](DEPLOYMENT.md)
+**[Watch the demo](https://youtu.be/DapQcihztm4)** (3½ minutes) · **[Try to rob it](https://cleartopay-stellar.vercel.app/app/#/judge)** (one button, no wallet) · [Open the app](https://cleartopay-stellar.vercel.app/app/) · [See the contract](https://stellar.expert/explorer/testnet/contract/CCJEIVBDE7UDXRCPX6UV7NYDKVEUJO7GZ6BCNWSPEU5DJCHIUZ2QOVEN) · [Every transaction](DEPLOYMENT.md)
 
 ## Judges: start here
 
@@ -53,7 +53,7 @@ In about two minutes it deploys an escrow on testnet, plays one order to payment
 
 The only optional settings are for the agent: a key to let it sign, one for AI mode, and one for buying pre-clears. All are explained in [`agent/.env.example`](agent/.env.example).
 
-**The live escrow:** [`CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W`](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W), with [three orders at three different stages](DEPLOYMENT.md).
+**The live escrow:** [`CCJEIVBDE7UDXRCPX6UV7NYDKVEUJO7GZ6BCNWSPEU5DJCHIUZ2QOVEN`](https://stellar.expert/explorer/testnet/contract/CCJEIVBDE7UDXRCPX6UV7NYDKVEUJO7GZ6BCNWSPEU5DJCHIUZ2QOVEN), with [three orders at three different stages](DEPLOYMENT.md).
 
 ## Why now
 
@@ -103,7 +103,7 @@ The person receiving the delivery has a phone and something to count. They shoul
 
 They open an invite link and touch the sensor. That creates a smart account on Stellar that obeys only their passkey. They type the number and touch to seal it, then touch again to unseal once both sides have counted.
 
-Order #1 on the live escrow was counted this way, from a real phone, and [the supplier was paid](https://stellar.expert/explorer/testnet/tx/5f55e51edecc072dcf6342824116c7d7eb3d4d0c2769bdad051fce63bb69078c). [See the steps](DEPLOYMENT.md#order-1-on-the-current-escrow-counted-by-fingerprint).
+Order #1 on the live escrow was counted this way, from a real phone, and [the supplier was paid](https://stellar.expert/explorer/testnet/tx/e3221e2982a3b06cec84766eefd53b4caee762bdc6ebe8278099a739bcc661e3). [See the steps](DEPLOYMENT.md#order-1-on-the-current-escrow-counted-by-fingerprint).
 
 - **One touch signs one count.** A touch given for one number can't seal another.
 - **The escrow didn't change.** A smart account signs like any other account, so the same contract accepts it.

@@ -7,9 +7,9 @@ import { Address, BASE_FEE, Contract, StrKey, TransactionBuilder, nativeToScVal,
 export const TESTNET = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
   passphrase: 'Test SDF Network ; September 2015',
-  escrow: 'CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W',
+  escrow: 'CCJEIVBDE7UDXRCPX6UV7NYDKVEUJO7GZ6BCNWSPEU5DJCHIUZ2QOVEN',
   // The escrow's code, already uploaded: judge mode deploys its own copy from this hash.
-  wasmHash: '608007d5062dc5a6d36f2078d84c59a61ad764b505117798c6427df64f1d2544',
+  wasmHash: '56c09fbffbe24b3fc751e79e3c06593c8ce9164d6a4c2551de786af9ae174aa4',
   // OpenZeppelin's smart account, as Smart Account Kit deploys it: what a fingerprint counter uses.
   touchWasm: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
   friendbot: 'https://friendbot.stellar.org',
