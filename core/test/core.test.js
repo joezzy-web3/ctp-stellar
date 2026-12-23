@@ -271,3 +271,12 @@ test('running out of USDC is not mistaken for our own error 10', async () => {
   assert.equal(await why(20000000n), 'NotEnoughBalance');
   assert.equal(await why(50000000n), 'BadOrderSigners');
 });
+
+test('a call that needs someone else’s signature is refused, not just noted', async () => {
+  const { Account } = await import('@stellar/stellar-sdk');
+  let mode;
+  const with_ = (error) => createEscrow({ server: { getAccount: async (a) => new Account(a, '1'), simulateTransaction: async (tx, r, m) => ((mode = m), { error }) } });
+  assert.equal((await with_('HostError: Error(Auth, InvalidAction)').simulateAs('config', [], TESTNET.readAccount)).refusedAuth, true);
+  assert.equal(mode, 'enforce');
+  assert.equal((await with_('HostError: Error(Contract, #5)').simulateAs('config', [], TESTNET.readAccount)).refusedAuth, false);
+});

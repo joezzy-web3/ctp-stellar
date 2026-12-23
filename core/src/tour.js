@@ -177,7 +177,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
   for (const who of ['rep', 'receiver']) {
     if (who === 'receiver' && person) {
       r = await person.unseal({ escrow: escrowId, id, ...mine });
-      say({ kind: 'step', ok: true, title: `You unseal: ${mine.qty}`, text: mine.qty === QTY ? 'It matches the rep’s count and the order.' : `The rep counted ${QTY}. The counts disagree, so the money can’t move.`, tx: r.hash });
+      say({ kind: mine.qty === QTY ? 'step' : 'held', ok: true, title: `You unseal: ${mine.qty}`, text: mine.qty === QTY ? 'It matches the rep’s count and the order.' : `The rep counted ${QTY}. The counts disagree, so the money can’t move.`, tx: r.hash });
       continue;
     }
     r = await esc.write('reveal_count', [arg.address(pk(who)), arg.u64(id), arg.u64(QTY), arg.bytes32(seals[who])], pk(who));
@@ -188,8 +188,15 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
   const invoiceText = `INVOICE TOUR-${id}\nPO #${id}\n${TITLE}\nTotal ${total}\n`;
   const invoiceHash = hex(hash(Buffer.from(invoiceText)));
   r = await esc.write('submit_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(invoiceHash), arg.i128(AMOUNT)], pk('agent'));
-  const held = await esc.preview(id);
-  say({ kind: 'step', ok: true, title: 'The agent submits the invoice', text: `Only its fingerprint and amount go on-chain. Payment: held, code ${held.codes.join(', ')} (no supplier approval yet).`, tx: r.hash });
+  say({ kind: 'step', ok: true, title: 'The agent submits the invoice', text: 'Only its fingerprint and amount go on-chain.', tx: r.hash });
+
+  // The agent is hijacked: it asks for the money early, then tries to send it somewhere else.
+  r = await esc.write('execute_payment', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(randomHex())], pk('agent'));
+  const early = await esc.preview(id);
+  say({ kind: 'held', ok: !early.paid && early.codes.includes(5), title: 'The agent asks for the money too early', text: 'Held: the supplier hasn’t approved. The refusal is on-chain.', code: 5, tx: r.hash });
+
+  const steal = await esc.simulateAs('set_payout', [arg.address(pk('supplier')), arg.address(pk('agent'))], pk('agent'));
+  say({ kind: 'attack', ok: steal.refusedAuth, title: '“We changed our bank details”: the agent points the payout at itself', text: steal.refusedAuth ? 'Refused: only the supplier’s own signature can change where it is paid.' : 'This attack should have failed on the missing signature.' });
 
   await attack('The agent submits a second invoice for the same order', 'submit_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(randomHex()), arg.i128(AMOUNT)], 'agent', 'InvoiceExists');
   await attack('The agent approves its own invoice', 'approve_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(invoiceHash), arg.i128(AMOUNT)], 'agent', 'NotSupplier');
@@ -234,7 +241,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
   const after = await esc.preview(id);
   const paid = after.paid === true || verdict === 1;
   const heldRight = Boolean(person) && mine.qty !== QTY && after.codes.includes(3);
-  say({ kind: 'step', ok: paid || heldRight, title: paid ? `Cleared: ${total} paid to the supplier` : heldRight ? `Held: ${total} stays in the escrow` : 'Held', text: paid ? 'All five checks pass, so the agent’s request goes through.' : heldRight ? 'The invoice is approved and the agent asked, but your count disagrees. The refusal is on-chain.' : `Codes: ${after.codes.join(', ')}`, tx: r.hash });
+  say({ kind: heldRight ? 'held' : 'step', ok: paid || heldRight, title: paid ? `Cleared: ${total} paid to the supplier` : heldRight ? `Held: ${total} stays in the escrow` : 'Held', text: paid ? 'All five checks pass, so the agent’s request goes through.' : heldRight ? 'The invoice is approved and the agent asked, but your count disagrees. The refusal is on-chain.' : `Codes: ${after.codes.join(', ')}`, tx: r.hash });
 
   return { escrow: escrowId, order: id, paid, links, token, ...(person ? { counted: mine.qty, there: QTY } : {}) };
 }

@@ -201,7 +201,7 @@ input:hover{border-color:#BFC5CF}
 .earn b{font-size:28px;font-weight:600;letter-spacing:-.02em}
 .earn small{font-size:15px;color:var(--mute);font-weight:500}
 .earn p{margin:4px 0 0;font-size:14px;color:#3B4A63}
-.ts.bad .ti{background:var(--err-bg);color:var(--err)}
+.ts.held .ti,.ts.bad .ti{background:var(--err-bg);color:var(--err)}
 .ts b{display:block;font-weight:600;color:var(--navy)}
 .ts div span{font-size:14px;color:#3B4A63}
 .ts a{color:var(--cobalt);text-decoration:none;font-size:13px;padding-top:3px}
@@ -210,7 +210,7 @@ input:hover{border-color:#BFC5CF}
 .tour-ask h2{margin:0;font-size:20px}.tour-ask p{margin:0}.tour-ask .fld{width:100%;max-width:340px;text-align:left}.tour-ask .btn.pri{width:100%;max-width:340px;min-height:52px}
 .pile{width:100%;max-width:340px;height:auto}
 .tour-done{display:flex;flex-direction:column;gap:4px;background:var(--ok-bg);color:var(--ok);border-radius:14px;padding:14px 18px}
-.tour-done a{color:inherit}
+.tour-done.held{background:var(--err-bg);color:var(--err)}.tour-done a{color:inherit}.ts.held b{color:var(--err)}
 
 .elist{list-style:none;margin:0;padding:0}
 .elist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid #EDEFF3}

@@ -1070,3 +1070,17 @@ fn a_counter_who_never_unseals_cannot_freeze_the_money_past_the_date() {
     t.c.rule(&t.referee, &id, &Ruling::Delivered);
     assert!(t.c.get_order(&id).ruled_delivered);
 }
+
+#[cfg(feature = "mainnet")]
+#[test]
+fn the_mainnet_build_refuses_a_hold_under_24_hours() {
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let tok = Address::generate(&env);
+    for short in [60, 24 * 3600 - 1] {
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+            || env.register(Escrow, (a.clone(), tok.clone(), short as u64))
+        ))
+        .is_err());
+    }
+}

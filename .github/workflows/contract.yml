@@ -20,6 +20,8 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test
         run: cargo test
+      - name: Test the mainnet build (24-hour minimum payout hold)
+        run: cargo test --package ctp-escrow --features mainnet
       - name: Install stellar-cli
         uses: taiki-e/install-action@v2
         with:

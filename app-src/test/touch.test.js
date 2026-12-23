@@ -73,3 +73,11 @@ test('a wrong count ends as a held order, told plainly', () => {
   const tour = { running: false, started: 1, steps: [], error: null, ask: null, result: { paid: false, counted: 8, there: 9, links: [], escrow: C } };
   assert.match(judgePage({ tour, inputs: {}, explorer: '' }), /You counted 8, the rep counted 9\. The money stayed put\./);
 });
+
+test('money that is held shows red, never a green tick', () => {
+  const tour = { running: false, started: 1, error: null, ask: null, steps: [{ kind: 'held', ok: true, title: 'Held: 9.00 TUSD stays in the escrow', text: '' }], result: { paid: false, counted: 8, there: 9, links: [], escrow: C } };
+  const html = judgePage({ tour, inputs: {}, explorer: '' });
+  assert.match(html, /class="ts held"/);
+  assert.match(html, /tour-done held/);
+  assert.doesNotMatch(html, /✓/);
+});

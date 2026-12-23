@@ -36,7 +36,7 @@ function askCard(state) {
   return `<section class="tour-ask" id="tour-ask">${body}${note}<button type="button" class="link" data-act="tour-stop" ${a.busy ? 'disabled' : ''}>Stop the tour</button></section>`;
 }
 
-const icon = (s) => (s.kind === 'attack' ? (s.ok ? '⛨' : '!') : s.kind === 'x402' ? '$' : s.kind === 'wait' || s.kind === 'note' ? '…' : s.ok ? '✓' : '!');
+const icon = (s) => (s.kind === 'attack' ? (s.ok ? '⛨' : '!') : s.kind === 'held' ? '✕' : s.kind === 'x402' ? '$' : s.kind === 'wait' || s.kind === 'note' ? '…' : s.ok ? '✓' : '!');
 
 export function judgePage(state) {
   const t = state.tour;
@@ -54,7 +54,7 @@ export function judgePage(state) {
   const attacks = t.steps.filter((s) => s.kind === 'attack');
   const refused = attacks.filter((s) => s.ok).length;
   const done = t.result
-    ? `<section class="tour-done">
+    ? `<section class="tour-done${t.result.paid ? '' : ' held'}">
         <b>${t.result.paid ? 'Paid, and every cheat refused' : t.result.counted != null ? `You counted ${t.result.counted}, the rep counted ${t.result.there}. The money stayed put.` : 'The tour ended held'}</b>
         <span>${refused} of ${attacks.length} attacks refused · ${t.result.links.length} transactions · escrow <a class="mono" href="${esc(x)}/contract/${esc(t.result.escrow)}" target="_blank" rel="noopener">${esc(short(t.result.escrow))} ↗</a></span>
       </section>`

@@ -123,6 +123,16 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     return { ok: true, value: sim.result ? scValToNative(sim.result.retval) : null };
   }
 
+  /**
+   * Dry-runs a call with only `from`'s own signature on it. An ordinary dry run just notes which
+   * other signatures would be needed; this one refuses, as the network would, when one is missing.
+   */
+  async function simulateAs(method, args, from) {
+    const sim = await rpcServer.simulateTransaction(await build(method, args, from), undefined, 'enforce');
+    if (!rpc.Api.isSimulationError(sim)) return { ok: true, refusedAuth: false };
+    return { ok: false, error: sim.error, refusedAuth: /Error\(Auth,/.test(sim.error) };
+  }
+
   /** `onSent(hash)` runs once the network has the transaction, before it is confirmed. */
   async function write(method, args, from, { onSent } = {}) {
     if (!sign) throw new Error('read-only: no signer');
@@ -151,6 +161,7 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
     server: rpcServer,
     read,
     simulate,
+    simulateAs,
     write,
     async config() {
       const c = await read('config');
