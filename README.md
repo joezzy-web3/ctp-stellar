@@ -17,18 +17,20 @@ In November 2024 an AI agent called Freysa was guarding about $47,000 with one r
 
 ## Judges: start here
 
-**Two minutes, nothing to install.** Open [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) and press **Run the whole tour**. It creates a fresh cast on Stellar testnet, deploys its own copy of the escrow, plays one order from purchase to payment, and tries to steal the money six times on the way.
+**Two minutes, nothing to install.** Open [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) and press **Run the whole tour**. It creates a fresh cast on Stellar testnet, deploys its own copy of the escrow, plays one order from purchase to payment, and tries to steal the money seven times on the way.
 
-![One real run: six attacks refused by the contract, one paid pre-clear, one honest payment](docs/img/tour.png)
+**Or be part of it.** Press **Run it with my fingerprint** and you become the receiver: count the delivery, seal your number with a touch, and see who gets paid. Miscount on purpose, and [the money stays in the escrow](https://stellar.expert/explorer/testnet/tx/4eadf721cf5cb56934bed6dcd3fd4fad0b489dd81e113ce202f6962d706da4ff).
 
-That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contract/CDC3SBGHFVCKVAHKII52PUCKPDE7HOAOXCHJOXIRZSIIKF34HQA4P7H3), [the agent-to-agent payment](https://stellar.expert/explorer/testnet/tx/5e5a92d6eb51b70978cbca7933ed35d06aec2b481f842b17ea67ad44f3eb3bf1), [the supplier getting paid](https://stellar.expert/explorer/testnet/tx/caf9580ce5f2b54967826a17faa5ecf29e3647732198580bef699ad5eb864689). GitHub runs the same tour on a schedule, with no secrets; that's the `live` badge above.
+![One real run: seven attacks refused, one early request held, one paid pre-clear, one honest payment](docs/img/tour.png)
+
+That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contract/CALLI5LSUP6OGU7Y5YYRJMO6XTMHGCIEIMTNF55REZ74A3V4N7R6PYPY), [the early request, held on-chain](https://stellar.expert/explorer/testnet/tx/b7472cdbcee7d7ec29ed8141ea5323271b2af56ad3e1df964a7c948e9f77e854), [the agent-to-agent payment](https://stellar.expert/explorer/testnet/tx/a7dab6f73eb253d3adeaf195eb88b6bc8c49695609ca481cbd63293205768ebf), [the supplier getting paid](https://stellar.expert/explorer/testnet/tx/1215f6aa09066398144e8e77e6bc4c03cbee9573b27b195750ef0239dba1825f).
 
 | You score | Look here |
 | --- | --- |
 | **Working product** | [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) runs it all live. The [app](https://cleartopay-stellar.vercel.app/app/) has a page for each role. The [paid endpoint](#agents-hire-our-agent) answers now. Payouts have reached [six other chains](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
 | **Innovation** | The agent is assumed to be compromised, and [the money is safe anyway](#why-not-just-a-smarter-agent). Two rivals [count blind](#the-five-checks), so neither can copy the other, and they can do it [with a fingerprint](#count-with-a-fingerprint). The agent also [earns](#agents-hire-our-agent). |
 | **Market fit** | [Business email compromise cost $3.05 billion in 2025](#why-now). This stops the payment, before anyone needs a refund. |
-| **Code quality** | 146 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
+| **Code quality** | 150 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
 
 ## Why now
 
@@ -140,21 +142,23 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 - **Counted blind, by opposite sides.** The counting pages hide the order's quantity and total. The chain is public, so the real protection is that the two counters answer to different companies and each count stays sealed until both are in.
 - **A counter must be able to count.** The app accepts a smart account as a counter only when it runs the expected code. Naming any other contract would leave the order waiting on someone who can't sign.
 - **A fingerprint account belongs to one phone's browser.** For new orders, a new phone just needs a new invite. If a phone is lost mid-order, the order can still be ruled on or refunded after the agreed date, so the money never gets stuck.
+- **The buyer lists its own agent, and can remove it at once.** A removed agent can't file or collect anything. If the supplier had already approved that invoice, the supplier can still collect it, so firing an agent never traps the money.
+- **If both counters lie together, they sign their names to it.** No contract can see inside a warehouse. The two counters answer to different companies, and each count is public and signed, so a buyer who finds goods missing knows exactly who said they arrived.
 - **The referee rules on evidence.** It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed. A ruling can't jump ahead of the counts.
 - **Bridges come after payment, never before.** The supplier sends its own USDC on, after it's paid, so a bridge can't hold up an order. The app shows the fee and what will arrive before anything is signed, and refuses a mistyped address.
 - **Only fingerprints go on-chain.** Invoices and sealed counts are hashes. An order shows its total and a short title, so everyone named on it knows what it's for.
 - **One escrow per buyer.** A mistake in one company's escrow can't touch another's money.
 - **No key on our side can move escrow money.** Wallets sign for people, the agent's key stays on its own machine, and the website holds none.
-- **Testnet first, on purpose.** The payout hold is 60 seconds so a demo can finish. The `mainnet` build raises the minimum to 24 hours. An independent audit comes before real money.
+- **Testnet first, on purpose.** The payout hold is 60 seconds so a demo can finish. The `mainnet` build refuses anything under 24 hours, and CI tests that build on every push. An independent audit comes before real money.
 
 ## Under the hood
 
 | Folder | What's in it |
 | --- | --- |
 | [`contracts/escrow`](contracts/escrow/src/lib.rs) | The Soroban escrow in Rust, 74 tests |
-| [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 28 tests |
+| [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 29 tests |
 | [`agent`](agent) | The agent loop and MCP server, 17 tests |
-| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 27 tests, bundled into `web/` |
+| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 30 tests, bundled into `web/` |
 
 ```bash
 cargo test --package ctp-escrow                # the contract
