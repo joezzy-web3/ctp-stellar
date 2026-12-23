@@ -170,7 +170,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
     const salt = randomHex();
     seals[who] = salt;
     r = await esc.write('commit_count', [arg.address(pk(who)), arg.u64(id), arg.bytes32(sealHash(id, 0, pk(who), QTY, salt))], pk(who));
-    say({ kind: 'step', ok: true, title: `The ${who} seals a count`, text: 'Only a fingerprint goes on-chain; nobody can read the number.', tx: r.hash });
+    say({ kind: 'step', ok: true, title: `The ${who} seals a count`, text: 'Only a hash goes on-chain; nobody can read the number.', tx: r.hash });
   }
   await attack('The referee rules before the counts are unsealed', 'rule', [arg.address(pk('referee')), arg.u64(id), nativeToScVal(1, { type: 'u32' })], 'referee', 'CountsStillSealed');
   await attack('The receiver unseals a different number than it sealed', 'reveal_count', [arg.address(pk('receiver')), arg.u64(id), arg.u64((mine?.qty ?? QTY) + 1), arg.bytes32(seals.receiver)], 'receiver', 'RevealDoesNotMatchCommit');
@@ -188,7 +188,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
   const invoiceText = `INVOICE TOUR-${id}\nPO #${id}\n${TITLE}\nTotal ${total}\n`;
   const invoiceHash = hex(hash(Buffer.from(invoiceText)));
   r = await esc.write('submit_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(invoiceHash), arg.i128(AMOUNT)], pk('agent'));
-  say({ kind: 'step', ok: true, title: 'The agent submits the invoice', text: 'Only its fingerprint and amount go on-chain.', tx: r.hash });
+  say({ kind: 'step', ok: true, title: 'The agent submits the invoice', text: 'Only its hash and amount go on-chain.', tx: r.hash });
 
   // The agent is hijacked: it asks for the money early, then tries to send it somewhere else.
   r = await esc.write('execute_payment', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(randomHex())], pk('agent'));
