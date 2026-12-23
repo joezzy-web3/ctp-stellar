@@ -13,7 +13,7 @@ In November 2024 an AI agent called Freysa was guarding about $47,000 with one r
 
 **Clear to Pay puts the check back, in a Soroban contract.** A buyer locks USDC against a purchase order. The agent does the paperwork: it reads the invoice, files it and asks for payment. The contract pays the supplier only when five checks pass, and the agent can't get past them alone.
 
-**[Try to rob it](https://cleartopay-stellar.vercel.app/app/#/judge)** (one button, no wallet) · [Open the app](https://cleartopay-stellar.vercel.app/app/) · [See the contract](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) · [Every transaction](DEPLOYMENT.md)
+**[Watch the demo](https://youtu.be/DapQcihztm4)** (3½ minutes) · **[Try to rob it](https://cleartopay-stellar.vercel.app/app/#/judge)** (one button, no wallet) · [Open the app](https://cleartopay-stellar.vercel.app/app/) · [See the contract](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) · [Every transaction](DEPLOYMENT.md)
 
 ## Judges: start here
 
