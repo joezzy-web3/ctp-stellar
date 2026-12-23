@@ -63,7 +63,7 @@ export function judgePage(state) {
   return `
   <section class="card form">
     <div class="form-h"><h1>Judge mode</h1>${t.started ? `<span class="hint mono">${t.elapsed ?? 0} s</span>` : ''}</div>
-    <p class="lede">One button plays a whole order on Stellar testnet: a fresh cast, its own test dollar, its own escrow from the live escrow’s code. The agent can be fooled; the money still doesn’t move.</p>
+    <p class="lede">One button plays a whole order on Stellar testnet: a fresh cast, its own test dollar, its own escrow from the live escrow’s code. Seven tries to steal the money, and the contract refuses each one.</p>
     <div class="acts">
       <button type="button" class="btn gold tour-btn" data-act="tour" ${t.running ? 'disabled' : ''}>${t.running ? (t.touch && !t.steps.length ? 'Setting up your account…' : t.ask ? 'Your turn' : 'Running on testnet…') : t.result || t.error ? 'Run it again' : 'Run the whole tour'}</button>
       ${canTouch() && !t.running ? '<button type="button" class="btn line tour-touch" data-act="tour-touch">Run it with my fingerprint</button>' : ''}

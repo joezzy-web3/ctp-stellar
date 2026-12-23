@@ -216,7 +216,7 @@ Notes: ${e.notes}`:"","","Payment clears only when the invoice, both blind count
       </section>`:"",d=t.error?`<p class="ferr" role="alert"><span>!</span>${i(t.error)}</p>`:"";return`
   <section class="card form">
     <div class="form-h"><h1>Judge mode</h1>${t.started?`<span class="hint mono">${t.elapsed??0} s</span>`:""}</div>
-    <p class="lede">One button plays a whole order on Stellar testnet: a fresh cast, its own test dollar, its own escrow from the live escrow\u2019s code. The agent can be fooled; the money still doesn\u2019t move.</p>
+    <p class="lede">One button plays a whole order on Stellar testnet: a fresh cast, its own test dollar, its own escrow from the live escrow\u2019s code. Seven tries to steal the money, and the contract refuses each one.</p>
     <div class="acts">
       <button type="button" class="btn gold tour-btn" data-act="tour" ${t.running?"disabled":""}>${t.running?t.touch&&!t.steps.length?"Setting up your account\u2026":t.ask?"Your turn":"Running on testnet\u2026":t.result||t.error?"Run it again":"Run the whole tour"}</button>
       ${ve()&&!t.running?'<button type="button" class="btn line tour-touch" data-act="tour-touch">Run it with my fingerprint</button>':""}
