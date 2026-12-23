@@ -30,7 +30,7 @@ That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contrac
 | **Working product** | [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) runs it all live. The [app](https://cleartopay-stellar.vercel.app/app/) has a page for each role. The [paid endpoint](#agents-hire-our-agent) answers now. Payouts have reached [six other chains](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
 | **Innovation** | The agent is assumed to be compromised, and [the money is safe anyway](#why-not-just-a-smarter-agent). Two rivals [count blind](#the-five-checks), so neither can copy the other, and they can do it [with a fingerprint](#count-with-a-fingerprint). The agent also [earns](#agents-hire-our-agent). |
 | **Market fit** | [Business email compromise cost $3.05 billion in 2025](#why-now). This stops the payment, before anyone needs a refund. |
-| **Code quality** | 153 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
+| **Code quality** | 173 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
 
 ## How to run
 
@@ -137,7 +137,9 @@ Clear to Pay is an escrow whose agent also sells trust checks to other agents, a
 
 ## Every promise has a test
 
-`cargo test --package ctp-escrow` runs 74 contract tests. A few, with the attack each one stops ([all of them](contracts/escrow/src/test.rs)):
+`cargo test --package ctp-escrow` runs 87 contract tests. One plays thousands of random moves, by the right people and the wrong ones, and checks after each that no money is lost, freed early or trapped. Another tries 27 calls unsigned, signed by a stranger, and signed by the right account: only the last may pass.
+
+A few more, with the attack each one stops ([all of them](contracts/escrow/src/test.rs)):
 
 | If someone… | The contract | Test |
 | --- | --- | --- |
@@ -146,10 +148,12 @@ Clear to Pay is an escrow whose agent also sells trust checks to other agents, a
 | approves one invoice and is paid on another | holds | `the_supplier_must_approve_this_exact_invoice` |
 | underpays a supplier who delivered | holds | `buyer_and_agent_cannot_underpay_the_supplier` |
 | stalls the count to get a refund and keep the goods | refuses the refund | `the_buyers_counters_cannot_stall_a_delivered_order_into_a_refund` |
+| never sends the receiver, to get a refund and keep the goods | refuses the refund; the referee decides | `a_receiver_who_never_counts_cannot_win_a_refund` |
+| swaps the referee while the supplier is accepting | refuses the supplier's signature | `a_referee_swapped_under_the_suppliers_signature_is_refused` |
 | removes the agent to block an approved payment | still lets the supplier collect | `the_buyer_cannot_lock_an_approved_payment_by_removing_its_agent` |
 | never unseals, to freeze the money | lets the referee step in after the date | `a_counter_who_never_unseals_cannot_freeze_the_money_past_the_date` |
 
-Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSealed` #44, `RevealDoesNotMatchCommit` #17, `InvoiceExists` #18, `NotSupplier` #2, `NotAgent` #3.
+Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSealed` #44, `RefereeNotAgreed` #45, `RevealDoesNotMatchCommit` #17, `InvoiceExists` #18, `NotSupplier` #2, `NotAgent` #3.
 
 ## Use it
 
@@ -167,7 +171,12 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 - **A fingerprint account belongs to one phone's browser.** For new orders, a new phone just needs a new invite. If a phone is lost mid-order, the order can still be ruled on or refunded after the agreed date, so the money never gets stuck.
 - **The buyer lists its own agent, and can remove it at once.** A removed agent can't file or collect anything. If the supplier had already approved that invoice, the supplier can still collect it, so firing an agent never traps the money.
 - **If both counters lie together, they sign their names to it.** No contract can see inside a warehouse. The two counters answer to different companies, and each count is public and signed, so a buyer who finds goods missing knows exactly who said they arrived.
-- **The referee rules on evidence.** It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed. A ruling can't jump ahead of the counts.
+- **The referee rules on evidence.** It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count missing or still sealed. A ruling can't jump ahead of the counts. If the referee stays silent too, the buyer can take the money back 90 days after the last date to invoice.
+- **The supplier agrees to the referee, not just the date.** Its signature names both, so neither can change under it. After that, a new referee needs both sides.
+- **A rep's count protects the supplier.** From the moment the rep seals one, the buyer can't refund itself while the counts don't confirm the delivery. The app tells the rep to keep the goods until the receiver has sealed too.
+- **An approver has a window, not a veto.** It gets the hold period after the gate counts to add its own. After that it can't stop a payment.
+- **Dates stop at a year.** A typing mistake can't lock money for a lifetime.
+- **The app names the money.** Anyone can start an escrow with a token they made up, so the app and the paid pre-clear call it USDC only when it's Circle's.
 - **Bridges come after payment, never before.** The supplier sends its own USDC on, after it's paid, so a bridge can't hold up an order. The app shows the fee and what will arrive before anything is signed, and refuses a mistyped address.
 - **Only fingerprints go on-chain.** Invoices and sealed counts are hashes. An order shows its total and a short title, so everyone named on it knows what it's for.
 - **One escrow per buyer.** A mistake in one company's escrow can't touch another's money.
@@ -178,10 +187,10 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 
 | Folder | What's in it |
 | --- | --- |
-| [`contracts/escrow`](contracts/escrow/src/lib.rs) | The Soroban escrow in Rust, 74 tests |
-| [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 29 tests |
+| [`contracts/escrow`](contracts/escrow/src/lib.rs) | The Soroban escrow in Rust, 87 tests |
+| [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 32 tests |
 | [`agent`](agent) | The agent loop and MCP server, 17 tests |
-| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 33 tests, bundled into `web/` |
+| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 37 tests, bundled into `web/` |
 
 To run any of it, see [How to run](#how-to-run).
 

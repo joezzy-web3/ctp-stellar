@@ -1,5 +1,5 @@
 // Supplier pages: accept an order (agree the date, name the rep) and approve the invoice.
-import { unitsToUsdc } from '@ctp/core';
+import { TESTNET, unitsToUsdc } from '@ctp/core';
 import { niceDateTs } from './dates.js';
 import { accordion } from './orderlist.js';
 import { sendLine } from './sendout.js';
@@ -20,6 +20,7 @@ function mine(state, list) {
 
 function gate(state, o) {
   const w = state.wallet;
+  if (state.token && state.token !== TESTNET.usdc) return { ok: false, why: 'The money in this escrow isn’t Circle USDC. Don’t send goods for it.' };
   if (!w.address) return { ok: false, why: 'Connect the supplier’s wallet to sign.' };
   if (!w.onTestnet) return { ok: false, why: 'Switch your wallet to Testnet first.' };
   if (w.address !== o.supplier) return { ok: false, why: `Only the order’s supplier (${short(o.supplier)}) can sign this.` };

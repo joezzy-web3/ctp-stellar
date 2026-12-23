@@ -86,6 +86,8 @@ export function normalizeOrder(id, o) {
     accepted: Boolean(o.accepted),
     paid: Boolean(o.paid),
     refunded: Boolean(o.refunded),
+    rep_sealed: Boolean(o.rep_sealed),
+    ruled_delivered: Boolean(o.ruled_delivered),
     title: o.title != null ? String(o.title) : '',
     counts_revealed: (o.reveals ?? []).length,
     recounts: Number(o.recounts ?? 0),
@@ -213,13 +215,20 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
         throw new Error(await this.explainCreate(String(e?.message ?? e), p, from));
       }
     },
-    /** Supplier only. Agrees the date and names who counts for the supplier at the gate. */
-    async acceptOrder(supplier, id, invoiceBy, rep) {
-      return write('accept_order', [arg.address(supplier), arg.u64(id), arg.u64(invoiceBy), arg.address(rep)], supplier);
+    /**
+     * Supplier only. Agrees the date and the referee it was shown, and names who counts for the
+     * supplier at the gate. If the buyer changed either one meanwhile, the contract refuses.
+     */
+    async acceptOrder(supplier, id, { invoiceBy, referee, rep }) {
+      return write('accept_order', [arg.address(supplier), arg.u64(id), arg.u64(invoiceBy), arg.address(referee), arg.address(rep)], supplier);
     },
     /** Supplier only. Approves this exact invoice (by its sha256) and the amount it agrees to be paid. */
     async approveInvoice(supplier, id, invoiceHashHex, amount) {
       return write('approve_invoice', [arg.address(supplier), arg.u64(id), arg.bytes32(invoiceHashHex), arg.i128(amount)], supplier);
+    },
+    /** Referee only. 1: the goods were delivered. 2: the money goes back to the buyer. */
+    async rule(referee, id, ruling) {
+      return write('rule', [arg.address(referee), arg.u64(id), nativeToScVal(ruling, { type: 'u32' })], referee);
     },
     /** A counter seals its count: only the hash goes on-chain. */
     async commitCount(signerAddr, id, sealHex) {

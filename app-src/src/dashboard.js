@@ -1,7 +1,7 @@
 // The live dashboard: orders, the five checks and the agent, read straight from the chain.
 import { CODES } from '@ctp/core';
 import { nextStep, waitingOn } from './steps.js';
-import { esc, short, usdc } from './util.js';
+import { esc, short, usdc, isSample } from './util.js';
 import { ICONS } from './icons.js';
 import { pageOf } from './orderlist.js';
 import { sendLine } from './sendout.js';
@@ -63,7 +63,7 @@ function book(state, sel) {
     .join('');
   return `
   <div class="card book">
-    <div class="card-h"><b>Order book</b><span class="hint">Click an order to go to its next step</span></div>
+    <div class="card-h"><b>${isSample(state) ? 'Sample orders' : 'Order book'}</b><span class="hint">Click an order to go to its next step</span></div>
     ${p.bar}
     <div class="row head"><span>#</span><span>Order</span><span>USDC</span><span>Checks</span><span>Status</span></div>
     ${rows}${p.empty}${p.pager}

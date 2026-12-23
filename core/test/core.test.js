@@ -87,7 +87,7 @@ test('the four console writes build their calls before asking the wallet', async
   const a = kp.publicKey();
   const h = 'ab'.repeat(32);
   for (const call of [
-    () => esc.acceptOrder(a, 3, 1800000000, a),
+    () => esc.acceptOrder(a, 3, { invoiceBy: 1800000000, referee: a, rep: a }),
     () => esc.approveInvoice(a, 3, h, '100000000'),
     () => esc.commitCount(a, 3, h),
     () => esc.revealCount(a, 3, 10, h),
@@ -145,7 +145,7 @@ test('checks: no invoice means approval and amount have not passed yet', async (
 test('pre-clear answers from the contract preview, in plain words', async () => {
   const { preclear } = await import('../src/index.js');
   const order = { id: 4, title: 'Rice x10', amount: '100000000', accepted: true, paid: false, refunded: false, counts_revealed: 2, invoice: { invoice_hash: 'ab'.repeat(32), amount: '100000000' }, supplier_approval: null };
-  const esc = { escrow: 'CX', getOrder: async () => order, preview: async () => ({ verdict: 2, codes: [5], paid: false, refunded: false }) };
+  const esc = { escrow: 'CX', config: async () => ({ token: TESTNET.usdc }), getOrder: async () => order, preview: async () => ({ verdict: 2, codes: [5], paid: false, refunded: false }) };
   const a = await preclear(esc, 4, { invoiceHash: 'AB'.repeat(32) });
   assert.equal(a.would_clear_now, false);
   assert.equal(a.invoice_matches, true);
@@ -153,6 +153,19 @@ test('pre-clear answers from the contract preview, in plain words', async () => 
   assert.match(a.summary, /^Held: /);
   const ready = await preclear({ ...esc, preview: async () => ({ verdict: 1, codes: [] }) }, 4);
   assert.equal(ready.would_clear_now, true);
+  assert.equal(ready.escrowed_usdc, '10.00');
+  assert.equal(ready.warning, undefined);
+});
+
+test('pre-clear never calls a made-up token USDC', async () => {
+  const { preclear } = await import('../src/index.js');
+  const order = { id: 1, title: 'Rice x10', amount: '100000000', accepted: true, paid: false, refunded: false, counts_revealed: 2, invoice: null, supplier_approval: null };
+  const esc = { escrow: 'CX', config: async () => ({ token: 'CFAKE' }), getOrder: async () => order, preview: async () => ({ verdict: 1, codes: [] }) };
+  const a = await preclear(esc, 1);
+  assert.equal(a.escrowed_usdc, null);
+  assert.equal(a.token, 'CFAKE');
+  assert.match(a.warning, /not Circle USDC/);
+  assert.match(a.summary, /not Circle USDC/);
 });
 
 test('buying a pre-clear: a price over the spending cap is refused before anything is signed', async () => {

@@ -51,3 +51,14 @@ export const store = {
     }
   },
 };
+
+/**
+ * True while a visitor looks at the demo escrow and nothing on it is theirs: no wallet connected,
+ * or a wallet no order names. The pages then call these sample orders, so nobody takes them for
+ * their own.
+ */
+export function isSample(state) {
+  if (state.escrow !== state.demoEscrow) return false;
+  const me = state.wallet.address;
+  return !me || !(me === state.admin || state.orders.some((o) => [o.supplier, o.receiver, o.approver, o.rep, o.agent, o.referee].includes(me)));
+}

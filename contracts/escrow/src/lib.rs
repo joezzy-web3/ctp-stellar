@@ -41,6 +41,9 @@ pub const CONFIRMED_INVOICE_GRACE_SECS: u64 = 7 * 24 * 3600;
 /// A disputed order the referee never rules on can be returned to its funder by either side
 /// this long after the invoice deadline, so no money stays locked for ever.
 pub const BACKSTOP_SECS: u64 = 90 * 24 * 3600;
+/// The furthest an agreed date can be from the moment it is set, so a mistyped date cannot
+/// lock money for longer than anyone would wait.
+pub const MAX_DATE_AHEAD_SECS: u64 = 365 * 24 * 3600;
 
 /// Storage lifetime, in ledgers (about 5 seconds each). Every entry the contract touches is
 /// kept alive for 90 days past its last use, so no live order can expire out of storage.
@@ -183,10 +186,11 @@ pub struct Order {
     pub funder: Address,
     /// The referee ruled that the goods were delivered.
     pub ruled_delivered: bool,
-    /// Both gate counters sealed at least once. Stays true through recounts: from then on the
-    /// supplier has a delivery on record, and only the referee can send the money back while
-    /// the counts do not confirm it.
-    pub gate_met: bool,
+    /// The supplier's rep sealed a count at least once. Stays true through recounts: from then
+    /// on the supplier has a delivery on record, and only the referee can send the money back
+    /// while the counts do not confirm it. The rep's seal alone is enough, so a receiver who
+    /// never turns up cannot win the buyer a refund.
+    pub rep_sealed: bool,
     /// When the receiver's and the rep's counts were both unsealed in this round.
     pub gate_counted_at: Option<u64>,
     pub referee_proposal: RefereeProposalSlot,
@@ -233,7 +237,7 @@ pub enum Error {
     InvoiceExists = 18,
     /// The agreed date has passed: no new counts, invoices or approvals.
     PastDeadline = 19,
-    /// The date must be in the future.
+    /// The date must be in the future, and at most a year ahead.
     BadDate = 20,
     AlreadyAccepted = 21,
     OrderNotAccepted = 22,
@@ -277,8 +281,12 @@ pub enum Error {
     /// An order needs a title of 1 to 64 bytes.
     BadTitle = 43,
     /// The referee rules on evidence: once both gate counts are unsealed, or once the agreed
-    /// date has passed with a count still sealed.
+    /// date has passed with a count missing or still sealed.
     CountsStillSealed = 44,
+    /// To accept, confirm the order's current referee (the buyer may have changed it).
+    RefereeNotAgreed = 45,
+    /// A payout account cannot be the escrow itself.
+    BadPayout = 46,
 }
 
 // ---------- events ----------
@@ -642,7 +650,7 @@ fn delivery_confirmed(o: &Order) -> bool {
 /// The supplier has a delivery on record that the counts do not confirm: only the referee
 /// settles it (or the supplier gives the money back).
 fn disputed(o: &Order) -> bool {
-    o.gate_met && !delivery_confirmed(o)
+    o.rep_sealed && !delivery_confirmed(o)
 }
 
 /// Both gate counters have unsealed this round, so the counts themselves are on record.
@@ -673,6 +681,27 @@ fn before_deadline(env: &Env, o: &Order) -> Result<(), Error> {
         return Err(Error::PastDeadline);
     }
     Ok(())
+}
+
+/// A date both sides could mean: in the future, and at most a year ahead.
+fn good_date(env: &Env, invoice_by: u64) -> Result<(), Error> {
+    let t = now(env);
+    if invoice_by <= t || invoice_by > t.saturating_add(MAX_DATE_AHEAD_SECS) {
+        return Err(Error::BadDate);
+    }
+    Ok(())
+}
+
+/// Counting is open to this role: until the agreed date, and for the approver only until its
+/// window after the gate counts closes. After that it can neither seal nor unseal, so it cannot
+/// hold up an order that has already become payable. Inside the window it may count late: that
+/// is what the window is for, or a receiver and driver who agree could finish before it looks.
+fn counting_open(env: &Env, o: &Order, role: Role) -> Result<(), Error> {
+    before_deadline(env, o)?;
+    match o.gate_counted_at {
+        Some(t) if role == Role::Approver && now(env) >= t.saturating_add(hold_secs(env)) => Err(Error::PastDeadline),
+        _ => Ok(()),
+    }
 }
 
 /// The last moment to invoice and approve. A referee "Delivered" ruling already moved
@@ -709,9 +738,12 @@ fn order_party(env: &Env, by: &Address, o: &Order) -> Result<Side, Error> {
 
 /// The role this account holds on the order. The counters are fixed per order: the buyer's
 /// receiver and approver when it is created, the supplier's rep when it is accepted. Removing
-/// a signer from the list later does not change an order already under way.
-fn order_role(o: &Order, signer: &Address) -> Result<Role, Error> {
-    if *signer == o.receiver {
+/// a signer from the list later does not change an order already under way. Whoever is the
+/// buyer admin now never counts, even if it was a counter before the admin was handed over.
+fn order_role(env: &Env, o: &Order, signer: &Address) -> Result<Role, Error> {
+    if *signer == admin(env) {
+        Err(Error::NotOrderSigner)
+    } else if *signer == o.receiver {
         Ok(Role::Receiver)
     } else if o.approver.as_ref() == Some(signer) {
         Ok(Role::Approver)
@@ -932,9 +964,7 @@ impl Escrow {
         if *r == admin || *r == p.supplier || *r == p.receiver || *r == p.agent || p.approver.as_ref() == Some(r) {
             return Err(Error::BadReferee);
         }
-        if p.invoice_by <= now(&env) {
-            return Err(Error::BadDate);
-        }
+        good_date(&env, p.invoice_by)?;
         let id: OrderId = env.storage().instance().get(&DataKey::NextId).unwrap();
         env.storage().instance().set(&DataKey::NextId, &(id + 1));
         let o = Order {
@@ -959,7 +989,7 @@ impl Escrow {
             rep: None,
             funder: admin.clone(),
             ruled_delivered: false,
-            gate_met: false,
+            rep_sealed: false,
             gate_counted_at: None,
             referee_proposal: RefereeProposalSlot::None,
         };
@@ -982,7 +1012,7 @@ impl Escrow {
 
     /// The buyer takes the escrow back. Allowed while the supplier has not accepted the order,
     /// or after the invoice deadline if the order was not ready to pay and its delivery is not
-    /// in dispute. While the supplier's rep has counted a delivery the counts do not confirm,
+    /// in dispute. Once the supplier's rep has sealed a count that the counts do not confirm,
     /// only the referee can send the money back.
     pub fn refund(env: Env, order_id: OrderId) -> Result<(), Error> {
         let admin = require_admin(&env);
@@ -1006,13 +1036,15 @@ impl Escrow {
         Ok(())
     }
 
-    /// The supplier accepts the order at this exact date (so a last-moment change cannot slip
-    /// in) and names its delivery rep, who counts at the gate. This is the PO acknowledgment.
+    /// The supplier accepts the order at this exact date and with this exact referee, the two
+    /// things the buyer can still change alone, so neither can be swapped under its signature.
+    /// It names its delivery rep, who counts at the gate. This is the PO acknowledgment.
     pub fn accept_order(
         env: Env,
         supplier: Address,
         order_id: OrderId,
         invoice_by: u64,
+        referee: Address,
         rep: Address,
     ) -> Result<(), Error> {
         let mut o = open_order(&env, order_id)?;
@@ -1025,6 +1057,9 @@ impl Escrow {
         }
         if invoice_by != o.invoice_by {
             return Err(Error::DateChanged);
+        }
+        if referee != o.referee {
+            return Err(Error::RefereeNotAgreed);
         }
         before_deadline(&env, &o)?;
         let admin = admin(&env);
@@ -1055,9 +1090,7 @@ impl Escrow {
             }
             return Ok(());
         }
-        if invoice_by <= t {
-            return Err(Error::BadDate);
-        }
+        good_date(&env, invoice_by)?;
         let other_agreed =
             matches!(o.date_proposal.get(), Some(d) if d.by != side && d.invoice_by == invoice_by && t <= d.expires);
         let buyer_alone = !o.accepted && side == Side::Buyer;
@@ -1145,12 +1178,14 @@ impl Escrow {
         Ok(())
     }
 
-    /// The order's referee settles a disputed delivery: the supplier's rep counted, but the
-    /// counts do not confirm it. Delivered: the delivery counts as confirmed, and the supplier
+    /// The order's referee settles a disputed delivery: the supplier's rep sealed a count, but
+    /// the counts do not confirm the delivery (they differ, or the receiver never
+    /// counted). Delivered: the delivery counts as confirmed, and the supplier
     /// gets at least a week to invoice. Refund: the money goes back to whoever funded the order.
     pub fn rule(env: Env, referee: Address, order_id: OrderId, ruling: Ruling) -> Result<(), Error> {
         let mut o = open_order(&env, order_id)?;
-        if o.referee != referee {
+        // The buyer never judges its own dispute, even if the admin was handed to the referee.
+        if o.referee != referee || referee == admin(&env) {
             return Err(Error::NotReferee);
         }
         referee.require_auth();
@@ -1158,8 +1193,8 @@ impl Escrow {
             return Err(Error::NoDispute);
         }
         // The referee rules on evidence: both counts unsealed (and, being disputed, they don't
-        // confirm the delivery), or the agreed date passed with a count still sealed. The second
-        // case keeps a counter who never unseals from freezing the money.
+        // confirm the delivery), or the agreed date passed with a count missing or still sealed.
+        // The second case keeps a counter who never turns up or never unseals from deciding.
         if !gate_unsealed(&o) && now(&env) <= o.invoice_by {
             return Err(Error::CountsStillSealed);
         }
@@ -1212,6 +1247,9 @@ impl Escrow {
             return Err(Error::NotSupplier);
         }
         supplier.require_auth();
+        if payout == env.current_contract_address() {
+            return Err(Error::BadPayout);
+        }
         let at = now(&env);
         set_p(&env, &key, &Supplier { payout: payout.clone(), payout_set_at: at });
         PayoutChanged { supplier, payout, at }.publish(&env);
@@ -1225,8 +1263,8 @@ impl Escrow {
     /// this round; after that a seal is final.
     pub fn commit_count(env: Env, signer: Address, order_id: OrderId, hash: BytesN<32>) -> Result<(), Error> {
         let mut o = open_order(&env, order_id)?;
-        before_deadline(&env, &o)?;
-        let role = order_role(&o, &signer)?;
+        let role = order_role(&env, &o, &signer)?;
+        counting_open(&env, &o, role)?;
         signer.require_auth();
         let resealing = o.commits.iter().any(|c| c.signer == signer);
         if resealing && !o.reveals.is_empty() {
@@ -1240,8 +1278,8 @@ impl Escrow {
         }
         kept.push_back(Commit { signer: signer.clone(), role, hash });
         o.commits = kept;
-        if gate_sealed(&o) {
-            o.gate_met = true;
+        if role == Role::SupplierRep {
+            o.rep_sealed = true;
         }
         save_order(&env, order_id, &o);
         CountCommitted { order_id, signer, role }.publish(&env);
@@ -1251,8 +1289,8 @@ impl Escrow {
     /// A counter unseals its count. Nobody unseals until both gate counters have sealed.
     pub fn reveal_count(env: Env, signer: Address, order_id: OrderId, qty: u64, salt: BytesN<32>) -> Result<(), Error> {
         let mut o = open_order(&env, order_id)?;
-        before_deadline(&env, &o)?;
-        let role = order_role(&o, &signer)?;
+        let role = order_role(&env, &o, &signer)?;
+        counting_open(&env, &o, role)?;
         signer.require_auth();
         let commit = o.commits.iter().find(|c| c.signer == signer).ok_or(Error::NotCommitted)?;
         if o.reveals.iter().any(|r| r.signer == signer) {

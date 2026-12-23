@@ -1,8 +1,8 @@
 // The frame around every page: role tabs, the testnet banner, the role's guide, the role card.
-import { ROLE } from '@ctp/core';
+import { ROLE, TESTNET } from '@ctp/core';
 import { escrowMenu } from './escrows.js';
 import { ICONS } from './icons.js';
-import { esc, short } from './util.js';
+import { esc, isSample, short } from './util.js';
 
 export const ROLES = {
   buyer: {
@@ -47,12 +47,12 @@ export const ROLES = {
   },
   referee: {
     name: 'Referee',
-    line: 'Rules only when the counts disagree.',
-    nav: [['', 'Dashboard', 0, 'dashboard'], ['disputes', 'Disputes', true, 'scale']],
+    line: 'Rules only when the counts don’t confirm the delivery.',
+    nav: [['', 'Dashboard', 0, 'dashboard'], ['disputes', 'Disputes', 0, 'scale']],
     guide: [
       ['Mismatch', 'The counts disagree, so the order holds.'],
-      ['Recount', 'One recount first.'],
-      ['Rule', 'Pay, part-pay or refund.'],
+      ['No-show', 'Or a side never counted by the date.'],
+      ['Rule', 'Delivered, or refund.'],
     ],
   },
   judge: {
@@ -135,6 +135,13 @@ function guide(state, role) {
   </section>`;
 }
 
+/** Anyone can start an escrow with their own code or their own token. Say so on every page. */
+function foreign(state) {
+  const info = state.escrowInfo?.id === state.escrow ? state.escrowInfo : null;
+  const says = info?.template === false ? 'This isn’t the Clear to Pay contract. Don’t sign anything here.' : info && state.token && state.token !== TESTNET.usdc ? 'The money in this escrow isn’t Circle USDC. It may be worth nothing.' : '';
+  return says ? `<div class="flash bad" role="alert"><b>Careful.</b> ${esc(says)}</div>` : '';
+}
+
 export function shell(state, route, content) {
   const w = state.wallet;
   const flash = state.flash ? `<div class="flash ${esc(state.flash.kind)}" role="status">${esc(state.flash.text)}${state.flash.href ? ` <a href="${esc(state.flash.href)}" target="_blank" rel="noopener">${esc(state.flash.hrefText ?? 'Open')} ↗</a>` : ''}<button type="button" class="link" data-act="flash-x" aria-label="Dismiss">×</button></div>` : '';
@@ -150,7 +157,7 @@ export function shell(state, route, content) {
       <nav class="tabs" aria-label="Roles">${tabs(route.role)}</nav>
       ${walletButton(w)}
     </header>
-    <div class="banner"><b>${state.escrow === state.demoEscrow ? 'Demo escrow' : 'Testnet escrow'}</b> ${state.escrow === state.demoEscrow ? 'Test accounts and test USDC. Nothing here is real money.' : 'Your own escrow on testnet, from the Clear to Pay template.'} <a href="#/buyer/escrows">${state.escrow === state.demoEscrow ? 'Start your own escrow →' : 'Switch →'}</a></div>
+    ${foreign(state)}<div class="banner"><b>${isSample(state) ? 'You’re looking at a demo.' : state.escrow === state.demoEscrow ? 'Demo escrow' : 'Testnet escrow'}</b> ${isSample(state) ? 'These are sample orders, not yours, and the money is test USDC.' : state.escrow === state.demoEscrow ? 'Test accounts and test USDC. Nothing here is real money.' : state.wallet.address && state.wallet.address === state.admin ? 'Your own escrow on testnet, from the Clear to Pay template.' : 'Started by another buyer, on testnet.'} <a href="#/buyer/escrows">${state.escrow === state.demoEscrow ? 'Start your own escrow →' : 'Switch →'}</a></div>
     ${flash}
     ${guide(state, route.role)}
     <div class="body">

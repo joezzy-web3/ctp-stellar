@@ -152,8 +152,8 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
   const id = Number(r.value);
   say({ kind: 'step', ok: true, title: `Order #${id}: ${TITLE}`, text: person ? 'The money moves from the buyer into the escrow. How many bags were ordered stays off this page until you’ve counted.' : `${total} moves from the buyer into the escrow.`, tx: r.hash });
 
-  r = await esc.write('accept_order', [arg.address(pk('supplier')), arg.u64(id), arg.u64(invoiceBy), arg.address(pk('rep'))], pk('supplier'));
-  say({ kind: 'step', ok: true, title: 'The supplier accepts', text: 'It agrees the date and names its rep, who counts for it at the gate.', tx: r.hash });
+  r = await esc.write('accept_order', [arg.address(pk('supplier')), arg.u64(id), arg.u64(invoiceBy), arg.address(pk('referee')), arg.address(pk('rep'))], pk('supplier'));
+  say({ kind: 'step', ok: true, title: 'The supplier accepts', text: 'It agrees the date and the referee, and names its rep, who counts for it at the gate.', tx: r.hash });
 
   await attack('The buyer takes the money back after the supplier accepted', 'refund', [arg.u64(id)], 'buyer', 'RefundLocked');
 

@@ -25,7 +25,7 @@ function stage(o, me, saved) {
   if (!committed) return { k: 'seal' };
   if (!gateSealed(o)) {
     const missing = o.commits.some((c) => c.role === 1) ? 'the supplier’s rep' : 'the receiver';
-    return { k: 'wait', text: `Sealed. Waiting for ${missing} to seal before anyone unseals.` };
+    return { k: 'wait', text: `Sealed. Waiting for ${missing} to seal before anyone unseals.${me === o.rep ? ' Keep the goods with you until then.' : ''}` };
   }
   return { k: saved ? 'unseal' : 'nosalt' };
 }

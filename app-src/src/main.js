@@ -7,6 +7,7 @@ import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDr
 import { dashboard } from './dashboard.js';
 import { sortOrders } from './orderlist.js';
 import { archiveSent, formHints, lastFourMatch, readForm, allSends, saveSent, secondsLeft, sendPage, sendsCsv, sentRecord, transfersPage } from './sendout.js';
+import { disputesPage } from './referee.js';
 import { roleDashboard } from './roledash.js';
 import { bagsToCount, judgePage } from './judge.js';
 import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
@@ -88,6 +89,7 @@ function paint() {
   else if (r.role === 'supplier' && r.page === 'send') content = sendPage(state);
   else if (r.role === 'supplier' && r.page === 'transfers') content = transfersPage(state);
   else if (r.role === 'signer' && ['counts', 'touch'].includes(r.page)) content = countsPage(state);
+  else if (r.role === 'referee' && r.page === 'disputes') content = disputesPage(state);
   else if (r.role === 'judge') content = judgePage(state);
   else if (['supplier', 'signer', 'referee'].includes(r.role) && !r.page) content = roleDashboard(state, r.role);
   else if (r.role === 'agent') content = dashboard(state, { title: 'Agent', only: 'agent' });
@@ -138,6 +140,7 @@ async function load() {
     );
     const cfg = await reader.config();
     state.admin = cfg.admin;
+    state.token = cfg.token;
     if (!state.escrowInfo || state.escrowInfo.id !== state.escrow) {
       state.escrowInfo = { id: state.escrow, admin: cfg.admin, template: null };
       isTemplateEscrow(reader.server, state.escrow).then((t) => {
@@ -277,7 +280,7 @@ function switchEscrow(id) {
   if (!/^C[A-Z2-7]{55}$/.test(id)) return;
   reader = createEscrow({ ...TESTNET, escrow: id });
   signer = createEscrow({ ...TESTNET, escrow: id, sign: wallet.sign });
-  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, lists: {}, send: null, people: null, admin: null, notes: {} });
+  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, lists: {}, send: null, people: null, admin: null, token: null, notes: {} });
   store.set('ctp.stellar.escrow.open', id);
   const u = new URL(location.href);
   if (id === TESTNET.escrow) u.searchParams.delete('escrow');
@@ -719,7 +722,13 @@ root.addEventListener('click', async (ev) => {
         state.notes[`accept-${o.id}`] = { kind: 'warn', text: no };
         return paint();
       }
-      return run(`accept-${o.id}`, () => signer.acceptOrder(state.wallet.address, o.id, o.invoice_by, rep), `Order #${o.id} accepted. Your rep counts at the gate.`);
+      return run(`accept-${o.id}`, () => signer.acceptOrder(state.wallet.address, o.id, { invoiceBy: o.invoice_by, referee: o.referee, rep }), `Order #${o.id} accepted. Your rep counts at the gate.`);
+    }
+    case 'rule': {
+      const o = orderOf(ev);
+      const ruling = Number(ev.target.closest('[data-ruling]').dataset.ruling);
+      state.ruling = ruling;
+      return run(`rule-${o.id}`, () => signer.rule(state.wallet.address, o.id, ruling), ruling === 1 ? `Order #${o.id}: ruled delivered. The supplier can be paid.` : `Order #${o.id}: refunded to the buyer.`);
     }
     case 'approve': {
       const o = orderOf(ev);

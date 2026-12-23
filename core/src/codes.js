@@ -26,6 +26,8 @@ export const ERRORS = {
   42: 'BadAmount',
   43: 'BadTitle',
   44: 'CountsStillSealed',
+  45: 'RefereeNotAgreed',
+  46: 'BadPayout',
 };
 
 const ERROR_WORDS = {
@@ -40,6 +42,10 @@ const ERROR_WORDS = {
   AgentNotListed: 'the agent that submitted this invoice is no longer listed',
   BadTitle: 'an order needs a title of 1 to 64 bytes',
   CountsStillSealed: 'the referee rules only once both counts are unsealed, or after the agreed date',
+  RefereeNotAgreed: 'the buyer changed the referee; reload the order and check the new one before accepting',
+  DateChanged: 'the buyer changed the date; reload the order and check the new one before accepting',
+  BadDate: 'the date must be in the future, and at most a year ahead',
+  BadPayout: 'the escrow can’t be its own payout account',
   RefundLocked: 'the supplier accepted, so the money stays locked until the date passes or the referee rules',
   RevealDoesNotMatchCommit: 'the unsealed number does not match the sealed fingerprint',
   NotSupplier: 'only the order’s supplier can do this',
@@ -101,4 +107,17 @@ export function statusOf(order, preview) {
   if (preview?.verdict === 1) return 'Ready to pay';
   if (!order.invoice) return order.counts_revealed >= 2 ? 'Needs invoice' : 'Accepted';
   return 'Held';
+}
+
+/**
+ * The contract's own rule for a dispute: the supplier's rep has counted, and the counts don't
+ * confirm the delivery. Null when there is none; `ready` says whether the referee may rule now:
+ * once both gate counts are unsealed, or once the agreed date has passed. `now` in seconds.
+ */
+export function disputeOf(o, now = Date.now() / 1000) {
+  if (!o.rep_sealed || o.ruled_delivered || o.paid || o.refunded) return null;
+  const qty = (role) => o.reveals.find((r) => r.role === role)?.qty;
+  const [receiver, approver, rep] = [qty(1), qty(2), qty(3)];
+  if (receiver === o.expected_qty && rep === o.expected_qty && (approver ?? o.expected_qty) === o.expected_qty) return null;
+  return { ready: (receiver !== undefined && rep !== undefined) || now > o.invoice_by };
 }

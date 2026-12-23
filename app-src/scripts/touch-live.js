@@ -49,7 +49,7 @@ const QTY = 10;
 const order = { title: 'Rice, 50 kg bag', supplier: pk('supplier'), expected_qty: QTY, amount: '100000000', receiver: addr.receiver, approver: null, invoice_by: Math.floor(Date.now() / 1000) + 86_400, agent: pk('agent'), referee: pk('referee') };
 r = await esc.createOrder(order, pk('buyer'));
 const id = Number(r.value);
-await esc.acceptOrder(pk('supplier'), id, order.invoice_by, addr.rep);
+await esc.acceptOrder(pk('supplier'), id, { invoiceBy: order.invoice_by, referee: order.referee, rep: addr.rep });
 say(`Order #${id}: 10 bags, both counters are fingerprint accounts`, r.hash);
 
 // Someone else's touch: the rep's phone tries to seal the receiver's count.
