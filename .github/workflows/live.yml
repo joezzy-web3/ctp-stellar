@@ -28,3 +28,4 @@ jobs:
       - run: npm ci
       - name: One order counted by two passkeys on testnet
         run: npm run touch-live
+        env: { STEPS_JSON: "1" }
