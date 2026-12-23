@@ -255,3 +255,9 @@ test('orders() reads closed orders once', async () => {
   assert.deepEqual(asked, [2, 4]);
   assert.deepEqual(all.map((o) => o.id), [1, 2, 3, 4]);
 });
+
+test('the token running out of balance is not mistaken for our own error 10', () => {
+  const token = 'HostError: Error(Contract, #10)\n data:["balance is not sufficient to spend", GCU4, 0, 50000000]';
+  assert.equal(contractError(token).name, 'NotEnoughBalance');
+  assert.equal(contractError('HostError: Error(Contract, #10)').name, 'BadOrderSigners');
+});

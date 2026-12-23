@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TESTNET, arg, createEscrow, sealHash, unitsToUsdc, usdcToUnits } from '../src/index.js';
+import { TESTNET, arg, contractError, createEscrow, sealHash, unitsToUsdc, usdcToUnits } from '../src/index.js';
 
 /** The demo cast (see DEPLOYMENT.md). */
 export const WHO = {
@@ -106,7 +106,8 @@ async function main() {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   main().catch((e) => {
-    console.error(`\n${String(e?.message ?? e).slice(0, 600)}\nIt is safe to run this again.\n`);
+    const why = contractError(e);
+    console.error(`\n${why?.name === 'NotEnoughBalance' ? `The buyer (${WHO.buyer}) needs more test USDC: https://faucet.circle.com` : String(e?.message ?? e).slice(0, 600)}\nIt is safe to run this again.\n`);
     process.exit(1);
   });
 }

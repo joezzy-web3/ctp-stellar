@@ -59,6 +59,8 @@ export function contractError(err) {
   const m = String(err?.message ?? err).match(/Error\(Contract, #(\d+)\)/);
   if (!m) return null;
   const n = Number(m[1]);
+  // The token has error numbers of its own, and its #10 (not enough balance) is not our #10.
+  if (n === 10 && /balance/i.test(String(err?.message ?? err))) return { code: n, name: 'NotEnoughBalance', words: 'the account doesn’t hold enough USDC' };
   const name = ERRORS[n] ?? `Error${n}`;
   return { code: n, name, words: ERROR_WORDS[name] ?? name };
 }

@@ -99,6 +99,23 @@ a{color:inherit}
 @keyframes sb5{0%,68%{opacity:0;transform:translateY(8px)}69%,92%{opacity:1;transform:none}97%,100%{opacity:0}}.sb5{animation:sb5 16s cubic-bezier(.23,1,.32,1) infinite}
 @keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}.dots i{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#7D8798;animation:dot 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @media (prefers-reduced-motion:reduce){[class^=ha],[class^=sb]{animation:none!important}.hat,.sbt,.sbt2{display:none}}
+/* Where the money can go next: six chains cross the screen, each stopping in the ring. */
+.go{--d:max(100vw,960px);overflow:hidden;text-align:center;padding:0 0 130px}
+.go-belt{position:relative;height:230px;margin:22px 0 0;padding:0;list-style:none;-webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.go-belt::before{content:"";position:absolute;left:0;right:0;top:100px;height:2px;background:repeating-linear-gradient(90deg,#AEB8E6 0 10px,transparent 10px 20px);animation:goline 1.1s linear infinite}
+@keyframes goline{to{background-position:20px 0}}
+.go-ring{position:absolute;left:50%;top:100px;width:148px;height:148px;margin:-74px 0 0 -74px;border-radius:50%;background:#FEFEFD;border:2px solid #16289A;box-shadow:0 0 0 12px rgba(22,40,154,.07),0 30px 50px -30px rgba(22,40,154,.6)}
+.go-usdc{position:absolute;left:50%;top:100px;width:34px;height:34px;margin:-88px 0 0 36px;border-radius:50%;border:3px solid #EEF0F7;z-index:3}
+.go-belt li:not(.go-ring):not(.go-gap){position:absolute;left:50%;top:100px;width:120px;margin:-32px 0 0 -60px;display:flex;flex-direction:column;align-items:center;animation:gox 15s linear infinite;animation-delay:calc(var(--i)*-2.5s)}
+.go-belt li img{width:64px;height:64px;object-fit:contain;animation:golit 15s linear infinite;animation-delay:inherit}
+.go-belt li span{margin-top:58px;font-weight:500;font-size:17px;white-space:nowrap;animation:goname 15s linear infinite;animation-delay:inherit}
+.go-belt li img[src*="base"]{width:50px;height:50px;margin:7px}
+/* A patch of page colour travels under each logo, so the dashed line stops at its edges. */
+.go-gap{position:absolute;left:50%;top:100px;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#EEF0F7;animation:gox 15s linear infinite;animation-delay:calc(var(--i)*-2.5s)}
+@keyframes gox{0.00%{transform:translateX(calc(var(--d)*-0.6));animation-timing-function:linear}9.17%{transform:translateX(calc(var(--d)*-0.6));animation-timing-function:cubic-bezier(.65,0,.25,1)}16.67%{transform:translateX(calc(var(--d)*-0.4));animation-timing-function:linear}25.83%{transform:translateX(calc(var(--d)*-0.4));animation-timing-function:cubic-bezier(.65,0,.25,1)}33.33%{transform:translateX(calc(var(--d)*-0.2));animation-timing-function:linear}42.50%{transform:translateX(calc(var(--d)*-0.2));animation-timing-function:cubic-bezier(.65,0,.25,1)}50.00%{transform:translateX(calc(var(--d)*0.0));animation-timing-function:linear}59.17%{transform:translateX(calc(var(--d)*0.0));animation-timing-function:cubic-bezier(.65,0,.25,1)}66.67%{transform:translateX(calc(var(--d)*0.2));animation-timing-function:linear}75.83%{transform:translateX(calc(var(--d)*0.2));animation-timing-function:cubic-bezier(.65,0,.25,1)}83.33%{transform:translateX(calc(var(--d)*0.4));animation-timing-function:linear}92.50%{transform:translateX(calc(var(--d)*0.4));animation-timing-function:cubic-bezier(.65,0,.25,1)}100%{transform:translateX(calc(var(--d)*0.6))}}
+@keyframes golit{0%,42.5%{transform:scale(.8);opacity:.6;animation-timing-function:cubic-bezier(.65,0,.25,1)}50%,59.17%{transform:scale(1.36);opacity:1;animation-timing-function:cubic-bezier(.65,0,.25,1)}66.67%,100%{transform:scale(.8);opacity:.6}}
+@keyframes goname{0%,47%{opacity:0;transform:translateY(-6px)}50%,59.17%{opacity:1;transform:none}62%,100%{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.go-belt{height:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:28px;padding:0 24px;-webkit-mask:none;mask:none}.go-belt::before,.go-belt .go-gap,.go-ring,.go-usdc{display:none}.go-belt li:not(.go-ring):not(.go-gap){position:static;margin:0;animation:none}.go-belt li img,.go-belt li span{animation:none}.go-belt li span{margin-top:12px}}
 </style>
 </head>
 <body>
@@ -179,6 +196,12 @@ a{color:inherit}
 <a href="https://stellar.expert/explorer/testnet/tx/d5c0de5357e960963e4375d989d1747d5ce8c380678890c6369f4cbd5cbaddf9" style="display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #DDE1F0;text-decoration:none"><span>Supplier approved that exact invoice</span><span style="color:#4A5AC4">d5c0de53 ↗</span></a>
 <a href="https://stellar.expert/explorer/testnet/tx/a40f9921ce5b1785b5847444c26e99b1e77d042d7d7b2f2bd067f2dfdc7b1420" style="display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #DDE1F0;text-decoration:none"><span style="display:flex;align-items:center;gap:8px">Cleared, paid <img src="./assets/usdc.svg" alt="" style="width:16px;height:16px">10.00 USDC</span><span style="color:#4A5AC4">a40f9921 ↗</span></a>
 </div>
+</section>
+
+<section id="anywhere" class="go">
+<div class="up" style="padding:0 36px"><h2 style="margin:0;font-weight:500;font-size:clamp(34px,4.4vw,62px);line-height:1.08;letter-spacing:-.03em">Paid on Stellar.<br><span style="color:#4A57B0">Sent where you need it.</span></h2>
+<p style="margin:20px auto 0;color:#3D4A8C;font-size:17px;line-height:1.55;max-width:44ch">Once the contract pays, the supplier can move its USDC to six other chains, and sees the fee before signing.</p></div>
+<div style="position:relative"><ul class="go-belt"><li class="go-gap" style="--i:0" aria-hidden="true"></li><li class="go-gap" style="--i:1" aria-hidden="true"></li><li class="go-gap" style="--i:2" aria-hidden="true"></li><li class="go-gap" style="--i:3" aria-hidden="true"></li><li class="go-gap" style="--i:4" aria-hidden="true"></li><li class="go-gap" style="--i:5" aria-hidden="true"></li><li class="go-ring" aria-hidden="true"></li><li style="--i:0"><img src="./assets/chains/base.svg" alt=""><span>Base</span></li><li style="--i:1"><img src="./assets/chains/ethereum.svg" alt=""><span>Ethereum</span></li><li style="--i:2"><img src="./assets/chains/arbitrum.svg" alt=""><span>Arbitrum</span></li><li style="--i:3"><img src="./assets/chains/avalanche.svg" alt=""><span>Avalanche</span></li><li style="--i:4"><img src="./assets/chains/optimism.png" alt=""><span>OP</span></li><li style="--i:5"><img src="./assets/chains/polygon.svg" alt=""><span>Polygon</span></li></ul><img class="go-usdc" src="./assets/usdc.svg" alt=""></div>
 </section>
 
 <section id="judge" style="position:relative;background:#16289A;color:#F4F6FF;overflow:hidden">
