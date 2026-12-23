@@ -1,4 +1,4 @@
-![Clear to Pay: the agent can be fooled, the money still doesn't move](docs/img/banner.jpg)
+![Clear to Pay: AI does the paperwork, a contract guards the money](docs/img/banner.jpg)
 
 # Clear to Pay on Stellar
 
