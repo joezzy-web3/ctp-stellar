@@ -26,9 +26,9 @@ That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contrac
 | You score | Look here |
 | --- | --- |
 | **Working product** | [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) runs it all live. The [app](https://cleartopay-stellar.vercel.app/app/) has a page for each role. The [paid endpoint](#agents-hire-our-agent) answers now. Payouts have reached [six other chains](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
-| **Innovation** | The agent is assumed to be compromised, and [the money is safe anyway](#why-not-just-a-smarter-agent). Two rivals [count blind](#the-five-checks), so neither can copy the other. The agent also [earns](#agents-hire-our-agent). |
+| **Innovation** | The agent is assumed to be compromised, and [the money is safe anyway](#why-not-just-a-smarter-agent). Two rivals [count blind](#the-five-checks), so neither can copy the other, and they can do it [with a fingerprint](#count-with-a-fingerprint). The agent also [earns](#agents-hire-our-agent). |
 | **Market fit** | [Business email compromise cost $3.05 billion in 2025](#why-now). This stops the payment, before anyone needs a refund. |
-| **Code quality** | 133 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
+| **Code quality** | 143 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
 
 ## Why now
 
@@ -72,6 +72,20 @@ flowchart LR
 
 So we assume the worst: the agent is hijacked, and it works for the thief. It can still only file an invoice, one at a time, and ask. It has no way to approve an invoice, count a delivery, refund, or change where a supplier is paid. The contract enforces that, so it holds whatever the agent was told.
 
+## Count with a fingerprint
+
+The person at the gate has a phone and a pallet to count. They shouldn't need a crypto wallet.
+
+They open an invite link and touch the sensor. That creates a smart account on Stellar that obeys only their passkey. They type the number and touch to seal it, then touch again to unseal once both sides have counted.
+
+Order #1 on the live escrow was counted this way, from a real phone, and [the supplier was paid](https://stellar.expert/explorer/testnet/tx/5f55e51edecc072dcf6342824116c7d7eb3d4d0c2769bdad051fce63bb69078c). [See the steps](DEPLOYMENT.md#order-1-on-the-current-escrow-counted-by-fingerprint).
+
+- **One touch signs one count.** A touch given for one number can't seal another.
+- **The escrow didn't change.** A smart account signs like any other account, so the same contract accepts it.
+- **The account only counts.** It never holds money, so there is nothing in it to steal.
+
+It uses OpenZeppelin's smart account through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit).
+
 ## Agents hire our agent
 
 A lender wants to advance cash against an invoice. Is the invoice real? Is it about to be paid? Its agent can ask ours, for a cent:
@@ -93,6 +107,7 @@ Clear to Pay is an escrow whose agent also sells trust checks to other agents, a
 | **Simulation** | Anyone can ask "would this clear?" for free. The app, the agent and the paid endpoint all read the same answer. |
 | **x402** | Agents pay each other a cent, with network fees sponsored. |
 | **CCTP** | A paid supplier can move its USDC on to six chains, signing twice. Every route has [a real transfer behind it](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
+| **Passkeys and smart accounts** | A gate guard counts with a fingerprint: [no wallet, no seed phrase](#count-with-a-fingerprint). |
 | **Automatic restore** | A quiet order that gets archived comes back with the next call, so it can still pay or refund. |
 
 ## Every promise has a test
@@ -123,6 +138,8 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 - **Whoever pays never confirms their own delivery.** Every order names a receiver who isn't the buyer. A solo buyer uses a second key.
 - **Each side picks its own counter.** The supplier names its rep when it accepts, or itself if it delivers in person. The contract refuses a rep from the buyer's side.
 - **Counted blind, by opposite sides.** The counting pages hide the order's quantity and total. The chain is public, so the real protection is that the two counters answer to different companies and each count stays sealed until both are in.
+- **A counter must be able to count.** The app accepts a smart account as a counter only when it runs the expected code. Naming any other contract would leave the order waiting on someone who can't sign.
+- **A fingerprint account belongs to one phone's browser.** For new orders, a new phone just needs a new invite. If a phone is lost mid-order, the order can still be ruled on or refunded after the agreed date, so the money never gets stuck.
 - **The referee rules on evidence.** It can step in once both counts are unsealed and disagree, or once the agreed date has passed with a count still sealed. A ruling can't jump ahead of the counts.
 - **Bridges come after payment, never before.** The supplier sends its own USDC on, after it's paid, so a bridge can't hold up an order. The app shows the fee and what will arrive before anything is signed, and refuses a mistyped address.
 - **Only fingerprints go on-chain.** Invoices and sealed counts are hashes. An order shows its total and a short title, so everyone named on it knows what it's for.
@@ -137,7 +154,7 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 | [`contracts/escrow`](contracts/escrow/src/lib.rs) | The Soroban escrow in Rust, 74 tests |
 | [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 25 tests |
 | [`agent`](agent) | The agent loop and MCP server, 17 tests |
-| [`app-src`](app-src/src) | The app and the paid endpoint, 17 tests, bundled into `web/` |
+| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 27 tests, bundled into `web/` |
 
 ```bash
 cargo test --package ctp-escrow                # the contract
@@ -151,7 +168,7 @@ CI checks formatting and lints, builds the contract, runs the tests, and fails i
 
 The habit comes from shipyard work: count it at the gate, match it to the order, then pay. The idea and its rules were first built on [NEAR](https://github.com/joezzy-web3/clear-to-pay) and [Concordium](https://github.com/joezzy-web3/ctp-concordium), and the app keeps that family look.
 
-**Written for Full Orbit:** everything in this repository starts from its first commit on 21 December 2026. That includes the escrow rewritten for Soroban, USDC settlement, order titles, a stricter referee rule, the one-button live tour, x402 and CCTP on Stellar, and escrows anyone can deploy.
+**Written for Full Orbit:** everything in this repository starts from its first commit on 21 December 2026. That includes the escrow rewritten for Soroban, USDC settlement, order titles, a stricter referee rule, the one-button live tour, x402 and CCTP on Stellar, fingerprint counting, and escrows anyone can deploy.
 
 **Next:** an independent audit, then mainnet with one real buyer and one real supplier.
 

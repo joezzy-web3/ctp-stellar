@@ -26,6 +26,21 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 **Whoever pays never confirms their own delivery.** A company gives counting to a receiver. A solo buyer uses a second key of its own.
 
+## Order #1 on the current escrow, counted by fingerprint
+
+23 December 2026: 10 bags of rice, 10.00 USDC. The receiver was a person with a phone and no wallet. The supplier delivered in person, so it counted for its own side.
+
+| Step | Who | Result | Tx |
+| --- | --- | --- | --- |
+| Count | Receiver, by fingerprint, from `CCPBCBMQBTFJGT2XQCJD3Q2FYHKWWUE5DHWNHHPK4GPFYCC364VRRTZF` | 10, sealed then unsealed | [the account's activity](https://stellar.expert/explorer/testnet/contract/CCPBCBMQBTFJGT2XQCJD3Q2FYHKWWUE5DHWNHHPK4GPFYCC364VRRTZF) |
+| Count | Supplier, from its wallet | 10, sealed then unsealed | [the escrow's activity](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) |
+| Submit invoice | Agent, asked from Claude | Fingerprint `29f9b0c6…` and 10.00 USDC on-chain | [c60405fc…](https://stellar.expert/explorer/testnet/tx/c60405fcb3ce54e16e0bccf6f7cec12d05ea229d1474d1c7f23fb08b48f3dbc1) |
+| Ask to pay, too early | Agent | Dry run says Held: the supplier hasn't approved | nothing sent |
+| Approve | Supplier | This invoice, this amount | on the escrow's activity |
+| Pay | Agent | Cleared: 10.00 USDC to the supplier's payout account | [5f55e51e…](https://stellar.expert/explorer/testnet/tx/5f55e51edecc072dcf6342824116c7d7eb3d4d0c2769bdad051fce63bb69078c) |
+
+The same flow runs unattended on testnet in the [`live`](https://github.com/joezzy-web3/ctp-stellar/actions/workflows/live.yml) workflow, with software passkeys (`npm run touch-live` in `app-src`).
+
 ## Payouts sent on to other chains
 
 The demo supplier sent its own USDC on from Stellar over Circle's CCTP. Each delivery was made by Circle's Forwarding Service, and the amounts match what was quoted before signing.
