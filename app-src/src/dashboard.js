@@ -135,7 +135,7 @@ function detail(o, state) {
     ? `<ul class="ohist">${mine.length ? mine.slice(0, 8).map((e) => `<li><span>${esc(e.words)}</span><a class="mono" href="${esc(state.explorer)}/tx/${esc(e.tx)}" target="_blank" rel="noopener">${esc(String(e.tx).slice(0, 8))} ↗</a></li>`).join('') : '<li><span class="hint">No events for this order in the node’s recent window.</span></li>'}</ul>`
     : '';
   return `
-  <div class="card ocard">
+  <div class="card ocard"${waitingOn(o).kind === 'hold' ? ` data-trace="${o.id}:${esc(waitingOn(o).text)}"` : ''}>
     <div class="card-h"><b>Order #${o.id}</b><span class="hint">${unknown ? 'not verified' : `${passed} of 5 checks`}</span></div>
     ${o.title ? `<p class="dtitle">${esc(o.title)}</p>` : ''}
     <div class="oamt"><b>${esc(usdc(o.amount))}</b><small>USDC</small>${pill(o, passed, unknown)}</div>

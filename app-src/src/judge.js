@@ -1,6 +1,6 @@
 // Judge mode: one button plays a whole order on testnet, with its own cast and escrow.
 import { canTouch } from './touch.js';
-import { esc, short } from './util.js';
+import { esc, short, signButton } from './util.js';
 
 /** How many bags this run delivers: enough to need counting, few enough to count at a glance. */
 export const bagsToCount = () => 7 + Math.floor(Math.random() * 6);
@@ -23,16 +23,16 @@ function askCard(state) {
   const a = state.tour.ask;
   if (!a) return '';
   const note = a.note ? `<p class="dry warn"><span>!</span>${esc(a.note)}</p>` : '';
-  const btn = (text) => `<button type="button" class="btn pri" data-act="tour-answer" ${a.busy ? 'disabled' : ''}>${a.busy ? 'Waiting for your touch…' : text}</button>`;
+  const btn = (ask, done) => signButton({ name: `tour-${a.kind}`, stage: a.confirmed ? 'done' : a.busy ? 'busy' : 'ask', attrs: 'data-act="tour-answer"', ask, busy: 'Waiting for your touch…', done });
   const body =
     a.kind === 'count'
       ? `<h2>Your turn: count the bags</h2>
     ${pile(state.tour.bags)}
     <label class="fld"><span>How many bags arrived?</span><input id="tour-qty" data-in="tour-qty" inputmode="numeric" class="num" placeholder="0" autocomplete="off" value="${esc(state.inputs['tour-qty'] ?? '')}" ${a.busy ? 'disabled' : ''}><small>Count right and the supplier gets paid. Count wrong and see what the contract does.</small></label>
-    ${btn('Seal with fingerprint')}`
+    ${btn('Seal with fingerprint', 'Sealed')}`
       : `<h2>Both counts are sealed</h2>
     <p class="mute">You sealed <b>${esc(a.qty)}</b>. The supplier’s rep has unsealed theirs. Touch once more to open yours.</p>
-    ${btn('Unseal with fingerprint')}`;
+    ${btn('Unseal with fingerprint', 'Unsealed')}`;
   return `<section class="tour-ask" id="tour-ask">${body}${note}<button type="button" class="link" data-act="tour-stop" ${a.busy ? 'disabled' : ''}>Stop the tour</button></section>`;
 }
 

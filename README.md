@@ -5,13 +5,13 @@
 [![contract](https://github.com/joezzy-web3/ctp-stellar/actions/workflows/contract.yml/badge.svg)](https://github.com/joezzy-web3/ctp-stellar/actions/workflows/contract.yml)
 [![live](https://github.com/joezzy-web3/ctp-stellar/actions/workflows/live.yml/badge.svg)](https://github.com/joezzy-web3/ctp-stellar/actions/workflows/live.yml)
 
-**In a shipyard, nobody gets paid until the goods are counted at the gate.** Someone from each side counts. The numbers must match the order. The invoice must match the numbers. Only then does the money leave.
+**"We've changed our bank details."** One email like that costs a business [about $123,000 on average](#why-now). It works because nobody checks before the money leaves.
 
-AI agents are starting to pay invoices, and they skip the gate.
+Now AI agents are starting to pay from that same inbox.
 
 In November 2024 an AI agent called Freysa was guarding about $47,000 with one rule: never send the money. Attempt number 482 talked it into sending everything ([The Block](https://www.theblock.co/post/328747/human-player-outwits-freysa-ai-agent-in-47000-crypto-challenge)). A rule in a prompt is a request.
 
-**Clear to Pay puts the gate back, in a Soroban contract.** A buyer locks USDC against a purchase order. The agent does the paperwork: it reads the invoice, files it and asks for payment. The contract pays the supplier only when five checks pass, and the agent can't get past them alone.
+**Clear to Pay puts the check back, in a Soroban contract.** A buyer locks USDC against a purchase order. The agent does the paperwork: it reads the invoice, files it and asks for payment. The contract pays the supplier only when five checks pass, and the agent can't get past them alone.
 
 **[Try to rob it](https://cleartopay-stellar.vercel.app/app/#/judge)** (one button, no wallet) · [Open the app](https://cleartopay-stellar.vercel.app/app/) · [See the contract](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) · [Every transaction](DEPLOYMENT.md)
 
@@ -30,7 +30,7 @@ That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contrac
 | **Working product** | [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) runs it all live. The [app](https://cleartopay-stellar.vercel.app/app/) has a page for each role. The [paid endpoint](#agents-hire-our-agent) answers now. Payouts have reached [six other chains](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
 | **Innovation** | The agent is assumed to be compromised, and [the money is safe anyway](#why-not-just-a-smarter-agent). Two rivals [count blind](#the-five-checks), so neither can copy the other, and they can do it [with a fingerprint](#count-with-a-fingerprint). The agent also [earns](#agents-hire-our-agent). |
 | **Market fit** | [Business email compromise cost $3.05 billion in 2025](#why-now). This stops the payment, before anyone needs a refund. |
-| **Code quality** | 150 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
+| **Code quality** | 153 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
 
 ## How to run
 
@@ -63,7 +63,7 @@ The only optional settings are for the agent: a key to let it sign, one for AI m
 
 The trick is old: a convincing message and a new account number. It works on people. Now the same message can go to an agent that never sleeps and never gets suspicious.
 
-**Who it's for:** businesses that buy physical goods from suppliers they can't fully check, and suppliers tired of delivering first and chasing payment later. The buyer can't be robbed by its own agent. The supplier can see the money locked before the truck leaves.
+**Who it's for:** any team that buys or sells on an invoice. Goods are the clearest fit: count the bags. Services fit too, when both sides can count the work: hours, visits, deliverables. The buyer can't be robbed by its own agent. The supplier can see the money locked before the work starts.
 
 ## The five checks
 
@@ -92,14 +92,14 @@ flowchart LR
 ## Why not just a smarter agent?
 
 - **A smarter prompt** can be talked around. Here the model is never asked whether to pay.
-- **A person clicking Approve** sees a screen. They can't see whether 10 bags reached the gate, or that the bank account changed this morning.
+- **A person clicking Approve** sees a screen. They can't see whether 10 bags arrived, or that the bank account changed this morning.
 - **A spending limit or an allowlist** answers *may this agent spend this much, at this address?* Clear to Pay answers a harder question: ***is this invoice owed?***
 
 So we assume the worst: the agent is hijacked, and it works for the thief. It can still only file an invoice, one at a time, and ask. It has no way to approve an invoice, count a delivery, refund, or change where a supplier is paid. The contract enforces that, so it holds whatever the agent was told.
 
 ## Count with a fingerprint
 
-The person at the gate has a phone and a pallet to count. They shouldn't need a crypto wallet.
+The person receiving the delivery has a phone and something to count. They shouldn't need a crypto wallet.
 
 They open an invite link and touch the sensor. That creates a smart account on Stellar that obeys only their passkey. They type the number and touch to seal it, then touch again to unseal once both sides have counted.
 
@@ -132,7 +132,7 @@ Clear to Pay is an escrow whose agent also sells trust checks to other agents, a
 | **Simulation** | Anyone can ask "would this clear?" for free. The app, the agent and the paid endpoint all read the same answer. |
 | **x402** | Agents pay each other a cent, with network fees sponsored. |
 | **CCTP** | A paid supplier can move its USDC on to six chains, signing twice. Every route has [a real transfer behind it](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
-| **Passkeys and smart accounts** | A gate guard counts with a fingerprint: [no wallet, no seed phrase](#count-with-a-fingerprint). |
+| **Passkeys and smart accounts** | The person receiving the delivery counts with a fingerprint: [no wallet, no seed phrase](#count-with-a-fingerprint). |
 | **Automatic restore** | A quiet order that gets archived comes back with the next call, so it can still pay or refund. |
 
 ## Every promise has a test
@@ -181,7 +181,7 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 | [`contracts/escrow`](contracts/escrow/src/lib.rs) | The Soroban escrow in Rust, 74 tests |
 | [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 29 tests |
 | [`agent`](agent) | The agent loop and MCP server, 17 tests |
-| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 30 tests, bundled into `web/` |
+| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 33 tests, bundled into `web/` |
 
 To run any of it, see [How to run](#how-to-run).
 
@@ -189,7 +189,7 @@ CI checks formatting and lints, builds the contract, runs the tests, and fails i
 
 ## Where it came from
 
-The habit comes from shipyard work: count it at the gate, match it to the order, then pay. The idea and its rules were first built on [NEAR](https://github.com/joezzy-web3/clear-to-pay) and [Concordium](https://github.com/joezzy-web3/ctp-concordium), and the app keeps that family look.
+The rule is an old one: count what arrived, match it to the order, then pay. The idea and its rules were first built on [NEAR](https://github.com/joezzy-web3/clear-to-pay) and [Concordium](https://github.com/joezzy-web3/ctp-concordium), and the app keeps that family look.
 
 **Written for Full Orbit:** everything in this repository starts from its first commit on 21 December 2026. That includes the escrow rewritten for Soroban, USDC settlement, order titles, a stricter referee rule, the one-button live tour, x402 and CCTP on Stellar, fingerprint counting, and escrows anyone can deploy.
 

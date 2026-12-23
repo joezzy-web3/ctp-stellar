@@ -4,7 +4,7 @@ import { niceDateTs } from './dates.js';
 import { accordion } from './orderlist.js';
 import { sendLine } from './sendout.js';
 import { CAST } from './people.js';
-import { USDC_ICON, esc, short } from './util.js';
+import { USDC_ICON, esc, short, signButton, signStage } from './util.js';
 
 const note = (state, key) => {
   const n = state.notes[key];
@@ -36,7 +36,6 @@ export function acceptPage(state) {
   const render = (o) => {
       const g = gate(state, o);
       const rep = state.inputs[`rep-${o.id}`] ?? '';
-      const busy = state.busy === `accept-${o.id}`;
       return `
     <section class="rsec act" id="order-${o.id}">
       <div class="rsec-h"><h2>Order #${o.id}${o.title ? ` <span class="h2t">${esc(o.title)}</span>` : ''}</h2><span class="amt-s">${unitsToUsdc(o.amount)} ${USDC_ICON}USDC</span></div>
@@ -53,7 +52,7 @@ export function acceptPage(state) {
       </label>
       ${note(state, `accept-${o.id}`)}
       ${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
-      <div class="acts end"><button type="button" class="btn pri" data-act="accept" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for your wallet…' : 'Accept and name rep'}</button></div>
+      <div class="acts end">${signButton({ name: `accept-${o.id}`, stage: signStage(state, `accept-${o.id}`), attrs: `data-act="accept" data-order="${o.id}"`, ask: 'Accept and name rep', busy: 'Waiting for your wallet…', done: 'Accepted', ok: g.ok })}</div>
     </section>`;
   };
   const cards = accordion(state, 'accept', own, { render, rowState: (o) => ({ text: `By ${niceDateTs(o.invoice_by)}`, kind: 'hold' }) });
@@ -69,7 +68,6 @@ export function invoicesPage(state) {
       const inv = o.invoice;
       const approved = o.supplier_approval && o.supplier_approval.invoice_hash === inv.invoice_hash && o.supplier_approval.amount === inv.amount;
       const g = gate(state, o);
-      const busy = state.busy === `approve-${o.id}`;
       const check = state.invCheck[o.id];
       const picker = `<label class="file">${check ? 'Check another file' : 'Check the file you sent'} <input type="file" data-inv-file="${o.id}"></label>`;
       const fileLine = !check
@@ -80,17 +78,16 @@ export function invoicesPage(state) {
             ? `<p class="dry ok"><span>✓</span>${esc(check.name)} matches this invoice’s fingerprint.</p>`
             : `<p class="dry no"><span>×</span>${esc(check.name)} doesn’t match. Don’t approve an invoice you didn’t send.</p>${picker}`;
       const ready = o.preview?.verdict === 1;
-      const payBusy = state.busy === `pay-${o.id}`;
       const action = o.paid
         ? `<p class="dry ok"><span>✓</span>Paid.</p>${sendLine(state, o)}`
         : approved && ready
           ? `<p class="dry ok"><span>✓</span>All five checks pass. Don’t wait for the agent: ask the escrow to pay you.</p>
         ${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
-        <div class="acts end"><button type="button" class="btn gold pay-btn" data-act="get-paid" data-order="${o.id}" ${g.ok && !payBusy ? '' : 'disabled'}>${payBusy ? 'Waiting for your wallet…' : `Get paid now · ${unitsToUsdc(inv.amount)} USDC`}</button></div>`
+        <div class="acts end">${signButton({ name: `pay-${o.id}`, stage: signStage(state, `pay-${o.id}`), attrs: `data-act="get-paid" data-order="${o.id}"`, ask: `Get paid now · ${unitsToUsdc(inv.amount)} USDC`, busy: 'Waiting for your wallet…', done: 'Paid', ok: g.ok, cls: 'gold pay-btn' })}</div>`
           : approved
           ? '<p class="dry ok"><span>✓</span>Approved. One of the five checks passes.</p>'
           : `${g.ok ? '' : `<p class="aside warn">${esc(g.why)}</p>`}
-        <div class="acts end"><button type="button" class="btn pri" data-act="approve" data-order="${o.id}" ${g.ok && !busy ? '' : 'disabled'}>${busy ? 'Waiting for your wallet…' : `Approve ${unitsToUsdc(inv.amount)} USDC`}</button></div>`;
+        <div class="acts end">${signButton({ name: `approve-${o.id}`, stage: signStage(state, `approve-${o.id}`), attrs: `data-act="approve" data-order="${o.id}"`, ask: `Approve ${unitsToUsdc(inv.amount)} USDC`, busy: 'Waiting for your wallet…', done: 'Approved', ok: g.ok })}</div>`;
       return `
     <section class="rsec act" id="order-${o.id}">
       <div class="rsec-h"><h2>Order #${o.id}${o.title ? ` <span class="h2t">${esc(o.title)}</span>` : ''}</h2><span class="amt-s">${unitsToUsdc(inv.amount)} ${USDC_ICON}USDC</span></div>

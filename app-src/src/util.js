@@ -12,6 +12,17 @@ export const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '—');
 export const usdc = (u) => unitsToUsdc(u ?? '0');
 export const USDC_ICON = '<img src="/assets/usdc.svg" alt="" class="tok">';
 
+const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg>';
+
+/** Where a signing button is: asking, waiting on the signature, or done. Done means Stellar confirmed it. */
+export const signStage = (state, key) => (state.done === key ? 'done' : state.busy === key ? 'busy' : 'ask');
+
+/** A button that signs. `attrs` is markup from our own code; every word is escaped. */
+export function signButton({ name, stage, attrs, ask, busy, done, ok = true, cls = 'pri' }) {
+  const words = stage === 'done' ? `${TICK}${esc(done)}` : stage === 'busy' ? `<i class="spin" aria-hidden="true"></i>${esc(busy)}` : esc(ask);
+  return `<button type="button" class="btn ${cls} sign ${stage}" ${attrs} data-stage="${esc(name)}:${stage}" ${ok && stage === 'ask' ? '' : 'disabled'}><span>${words}</span></button>`;
+}
+
 /** A title as a counter sees it: older titles end their items in "x10", which would give the count away. */
 export const blindTitle = (t) => String(t ?? '').replace(/\s+x\d+(?=\s*(,|…|$))/gi, '').trim();
 

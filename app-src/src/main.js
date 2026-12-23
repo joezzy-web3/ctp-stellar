@@ -13,6 +13,7 @@ import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow,
 import { CAST, peoplePage, readPeople } from './people.js';
 import { countsPage, roleOn, sealKey } from './signer.js';
 import { acceptPage, invoicesPage } from './supplier.js';
+import { afterPaint, beforePaint } from './motion.js';
 import { ROLES, shell } from './shell.js';
 import { nextStep } from './steps.js';
 import { isCounter, isG, store } from './util.js';
@@ -58,6 +59,7 @@ const state = {
   notes: {},
   inputs: {},
   busy: null,
+  done: null, // the signing button that just got its confirmation
   invCheck: {},
   picking: false,
   lists: {},
@@ -95,7 +97,9 @@ function paint() {
   const focus = document.activeElement?.dataset?.f || document.activeElement?.dataset?.k ? document.activeElement : null;
   const key = focus ? `${focus.dataset.f ?? ''}|${focus.dataset.line ?? ''}|${focus.dataset.k ?? ''}` : null;
   const caret = focus?.selectionStart;
+  const was = beforePaint(root);
   root.innerHTML = shell(state, r, content);
+  afterPaint(root, was);
   if (byId) {
     const el = document.getElementById(byId);
     if (el) {
@@ -297,15 +301,24 @@ async function run(key, fn, okText) {
     const res = await fn();
     state.notes[key] = { kind: 'ok', text: okText };
     state.flash = { kind: 'ok', text: okText, href: `${TESTNET.explorer}/tx/${res.hash}`, hrefText: 'See the transaction' };
+    // Stellar has confirmed it: let the button say so before the card moves on to the next step.
+    await showDone(() => (state.done = key));
     await load();
   } catch (e) {
     const ce = contractError(e);
     const text = ce ? `The contract refused: ${ce.words} (#${ce.code}).` : /declin|reject|denied/i.test(String(e?.message)) ? 'You declined in your wallet. Nothing was sent.' : String(e?.message ?? e).slice(0, 160);
     state.notes[key] = { kind: ce ? 'no' : 'warn', text };
   } finally {
-    state.busy = null;
+    state.busy = state.done = null;
     paint();
   }
+}
+
+/** Shows a button's done state for a moment. */
+async function showDone(mark) {
+  mark();
+  paint();
+  await new Promise((r) => setTimeout(r, 1200));
 }
 
 // ---------- a paid supplier sends its USDC to another chain ----------
@@ -506,10 +519,12 @@ async function answerTour() {
       const qty = Number(raw);
       a.salt ??= randomSalt();
       const r = await by.commitCount(a.address, a.id, sealHash(a.id, 0, a.address, qty, a.salt));
+      await showDone(() => (a.confirmed = true));
       state.tour.ask = null;
       a.done({ qty, salt: a.salt, hash: r.hash });
     } else {
       const r = await by.revealCount(a.address, a.id, a.qty, a.salt);
+      await showDone(() => (a.confirmed = true));
       state.tour.ask = null;
       a.done({ hash: r.hash });
     }

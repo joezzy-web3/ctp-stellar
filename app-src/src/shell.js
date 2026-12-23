@@ -126,13 +126,12 @@ function roleCard(state, route) {
 
 function guide(state, role) {
   const r = ROLES[role];
-  if (state.guideHidden) {
-    return `<section class="guide slim"><b>${esc(r.name)}</b><span>${esc(r.line)}</span><button type="button" class="link" data-act="guide">Show the guide</button></section>`;
-  }
+  const open = !state.guideHidden;
+  const label = open ? 'Hide the guide' : 'Show the guide';
   return `
-  <section class="guide">
-    <div class="g-h"><b>${esc(r.name)}</b><span>${esc(r.line)}</span><button type="button" class="link" data-act="guide">Hide the guide</button></div>
-    <ol>${r.guide.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>
+  <section class="guide${open ? ' open' : ''}">
+    <div class="g-h"><b>${esc(r.name)}</b><span>${esc(r.line)}</span><button type="button" class="g-plus" data-act="guide" aria-expanded="${open}" aria-controls="guide-steps" aria-label="${label}" title="${label}"></button></div>
+    <div class="g-b" id="guide-steps"><div><ol>${r.guide.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol></div></div>
   </section>`;
 }
 

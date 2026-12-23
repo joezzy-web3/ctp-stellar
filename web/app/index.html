@@ -36,6 +36,7 @@ button{font:inherit;color:inherit}
 .tab{white-space:nowrap;text-decoration:none;font-weight:500;color:#DCE3FF;padding:9px 14px;border-radius:11px}
 .tab:hover{background:rgba(255,255,255,.12)}
 .tab.on{background:#fff;color:#16289A}
+.tabs{position:relative}.tab{position:relative;z-index:1}.tab-hop{position:absolute;left:0;z-index:0;border-radius:11px;background:#fff;transform-origin:0 50%}.hopping .tab.on{background:none}
 .bar>.btn.line{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
 .bar>.btn.line:hover{border-color:#fff}
 .banner{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:11px 18px;font-size:14px;color:#E6EBFF}
@@ -45,18 +46,21 @@ button{font:inherit;color:inherit}
 .flash a{color:inherit;font-weight:500}
 .flash .link{margin-left:auto;font-size:18px;line-height:1}
 
-.guide{background:linear-gradient(180deg,#13238A,#10264A);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 30px -16px rgba(16,38,74,.5);color:#fff;border-radius:20px;padding:18px 20px}
-.g-h,.guide.slim{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-.guide b{font-size:17px;font-weight:600}
-.g-h span,.guide.slim span{color:#B9C4DA;font-size:14.5px}
-.guide .link{margin-left:auto;color:#fff;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:4px}
-.guide ol{list-style:none;counter-reset:g;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.guide{background:linear-gradient(180deg,#13238A,#10264A);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 30px -16px rgba(16,38,74,.5);color:#fff;border-radius:20px;padding:10px 12px 10px 20px}
+.g-h{display:flex;align-items:center;gap:4px 14px}
+.guide b{font-size:15px;font-weight:600;white-space:nowrap}
+.g-h span{color:#B9C4DA;font-size:14.5px;flex:1;min-width:0}
+.g-plus{all:unset;box-sizing:border-box;flex:none;position:relative;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.12);cursor:pointer}
+.g-plus:hover{background:rgba(255,255,255,.2)}.g-plus:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.g-plus::before,.g-plus::after{content:'';position:absolute;left:14px;right:14px;top:21px;height:2.4px;border-radius:2px;background:currentColor}.g-plus::after{transform:rotate(90deg)}
+.guide.open .g-plus{transform:rotate(135deg) scale(.86);background:var(--gold-hi);color:var(--navy)}
+.g-b{height:0;overflow:hidden;visibility:hidden}.g-b>div{display:flow-root}
+.guide.open .g-b{height:auto;visibility:visible}
+.guide ol{list-style:none;counter-reset:g;margin:10px 8px 8px 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .guide li{counter-increment:g;background:rgba(255,255,255,.08);border-radius:14px;padding:13px 16px;display:flex;flex-direction:column;gap:2px}
 .guide li b{font-size:15px}
 .guide li b::before{content:counter(g) ". ";color:var(--gold)}
 .guide li span{color:#C9D2E6;font-size:14px}
-.guide.slim{padding:12px 20px}
-.guide.slim b{font-size:15px}
 
 .body{display:flex;gap:16px;align-items:flex-start}
 .rc{flex:0 0 250px;position:sticky;top:14px;background:var(--navy);color:#fff;border-radius:20px;padding:18px 14px;display:flex;flex-direction:column;gap:6px;min-height:420px}
@@ -87,6 +91,15 @@ button{font:inherit;color:inherit}
 .btn.pri{background:var(--navy);color:#fff;min-width:130px}
 .btn.pri:hover{background:#0B1C38}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.sign{overflow:hidden}.sign>span{display:inline-flex;align-items:center;gap:9px}
+.sign.busy:disabled{opacity:.85;cursor:progress}.sign.done:disabled{opacity:1;background:var(--ok);color:#fff;cursor:default}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+.tick{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}
+.swap>span{animation:roll .38s cubic-bezier(.23,1,.32,1) both}@keyframes roll{from{transform:translateY(130%);opacity:0}}
+.swap .tick{animation:tick .4s .2s cubic-bezier(.23,1,.32,1) both}@keyframes tick{from{stroke-dashoffset:1}}
+[data-trace]{position:relative}.trace{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.trace rect{fill:none;stroke:var(--gold);stroke-width:3;stroke-linecap:round;stroke-dasharray:.2 .8;animation:trace 5.2s linear both}
+@keyframes trace{0%{stroke-dashoffset:0;opacity:0}8%,90%{opacity:1}100%{stroke-dashoffset:-2;opacity:0}}
 .link{background:none;border:0;padding:0;cursor:pointer;font-weight:500;color:var(--navy);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:4px}
 .btn:focus-visible,.row:focus-visible,.link:focus-visible,.tab:focus-visible,.rc a:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
@@ -360,7 +373,7 @@ input:hover{border-color:#BFC5CF}
   .olist li{grid-template-columns:40px 1fr}.olist li .mono{grid-column:1/-1}
   .prow{grid-template-columns:1fr auto}.prow .st{grid-column:1/-1;justify-self:start}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:2.4s}}
 </style>
 </head>
 <body>

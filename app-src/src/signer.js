@@ -3,7 +3,7 @@
 import { ROLE } from '@ctp/core';
 import { accordion } from './orderlist.js';
 import { touchCard, touchStart } from './touch.js';
-import { blindTitle, esc, short, store } from './util.js';
+import { blindTitle, esc, short, signButton, signStage, store } from './util.js';
 
 export const sealKey = (escrow, id, round, addr) => `ctp.stellar.seal.v1.${escrow}.${id}.${round}.${addr}`;
 
@@ -46,7 +46,6 @@ export function countsPage(state) {
       const role = roleOn(o, me);
       const saved = store.get(sealKey(state.escrow, o.id, o.recounts, me));
       const st = stage(o, me, saved);
-      const busy = state.busy === `count-${o.id}`;
       const waiting = state.wallet.touch ? 'Waiting for your touch…' : 'Waiting for your wallet…';
       const n = state.notes[`count-${o.id}`];
       const noteHtml = n ? `<p class="dry ${n.kind}"><span>${n.kind === 'ok' ? '✓' : '!'}</span>${esc(n.text)}</p>` : '';
@@ -57,10 +56,10 @@ export function countsPage(state) {
           <input id="qty-${o.id}" data-in="qty-${o.id}" inputmode="numeric" class="num" placeholder="0" value="${esc(state.inputs[`qty-${o.id}`] ?? '')}">
           <small>Count what’s in front of you, not what the order says.</small>
         </label>
-        <div class="acts end"><button type="button" class="btn pri" data-act="seal" data-order="${o.id}" ${busy ? 'disabled' : ''}>${busy ? waiting : state.wallet.touch ? 'Seal with fingerprint' : 'Seal my count'}</button></div>`;
+        <div class="acts end">${signButton({ name: `seal-${o.id}`, stage: signStage(state, `count-${o.id}`), attrs: `data-act="seal" data-order="${o.id}"`, ask: state.wallet.touch ? 'Seal with fingerprint' : 'Seal my count', busy: waiting, done: 'Sealed' })}</div>`;
       } else if (st.k === 'unseal') {
         body = `<p class="mute">Your sealed count: <b>${esc(saved.qty)}</b>. Both seals are in.</p>
-        <div class="acts end"><button type="button" class="link" data-act="seal-file" data-order="${o.id}">Download my seal</button><button type="button" class="btn pri" data-act="unseal" data-order="${o.id}" ${busy ? 'disabled' : ''}>${busy ? waiting : state.wallet.touch ? 'Unseal with fingerprint' : 'Unseal'}</button></div>`;
+        <div class="acts end"><button type="button" class="link" data-act="seal-file" data-order="${o.id}">Download my seal</button>${signButton({ name: `unseal-${o.id}`, stage: signStage(state, `count-${o.id}`), attrs: `data-act="unseal" data-order="${o.id}"`, ask: state.wallet.touch ? 'Unseal with fingerprint' : 'Unseal', busy: waiting, done: 'Unsealed' })}</div>`;
       } else if (st.k === 'nosalt') {
         body = `<p class="aside warn">Both seals are in, but this browser doesn’t have your seal. Load the seal file you downloaded.</p>
         <label class="file">Load my seal file <input type="file" data-seal-file="${o.id}"></label>`;
