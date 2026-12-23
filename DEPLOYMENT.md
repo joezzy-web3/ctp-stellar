@@ -32,14 +32,38 @@ Every line below links to a real transaction on Stellar testnet. Judges can open
 
 | Step | Who | Result | Tx |
 | --- | --- | --- | --- |
+| Accept | Supplier | Agrees the date, names itself to count its side | [d71f2c93…](https://stellar.expert/explorer/testnet/tx/d71f2c93d6f7f20c0459b1f6decbe23d262e582c10dcb59e103a808d5f3bbc02) |
 | Count | Receiver, by fingerprint, from `CCPBCBMQBTFJGT2XQCJD3Q2FYHKWWUE5DHWNHHPK4GPFYCC364VRRTZF` | 10, sealed then unsealed | [the account's activity](https://stellar.expert/explorer/testnet/contract/CCPBCBMQBTFJGT2XQCJD3Q2FYHKWWUE5DHWNHHPK4GPFYCC364VRRTZF) |
-| Count | Supplier, from its wallet | 10, sealed then unsealed | [the escrow's activity](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W) |
+| Count | Supplier, from its wallet | 10, sealed then unsealed | [63c1f1f5…](https://stellar.expert/explorer/testnet/tx/63c1f1f585efe62eab829c9811010be5dcbfc11c3ec9bbf02af82fd57d4307a8) · [d6d76a2d…](https://stellar.expert/explorer/testnet/tx/d6d76a2d960713e5c21ddfdf8066841c0b4c42d4020e02c5239b92ddfe62aaa6) |
 | Submit invoice | Agent, asked from Claude | Fingerprint `29f9b0c6…` and 10.00 USDC on-chain | [c60405fc…](https://stellar.expert/explorer/testnet/tx/c60405fcb3ce54e16e0bccf6f7cec12d05ea229d1474d1c7f23fb08b48f3dbc1) |
 | Ask to pay, too early | Agent | Dry run says Held: the supplier hasn't approved | nothing sent |
-| Approve | Supplier | This invoice, this amount | on the escrow's activity |
+| Approve | Supplier | This invoice, this amount | [78848eec…](https://stellar.expert/explorer/testnet/tx/78848eec3c08bf47c9a3ee8990842046a613400b57c6dc7d2020d56951bb2b25) |
 | Pay | Agent | Cleared: 10.00 USDC to the supplier's payout account | [5f55e51e…](https://stellar.expert/explorer/testnet/tx/5f55e51edecc072dcf6342824116c7d7eb3d4d0c2769bdad051fce63bb69078c) |
 
 The same flow runs unattended on testnet in the [`live`](https://github.com/joezzy-web3/ctp-stellar/actions/workflows/live.yml) workflow, with software passkeys (`npm run touch-live` in `app-src`).
+
+## Order #2, left open: waiting for the supplier
+
+4 drums of palm oil, 8.00 USDC, due 31 January 2027. Both sides counted 4 and the invoice is filed. The supplier hasn't approved, so the money stays where it is, whoever asks. Made with `npm run demo-orders` in `core`.
+
+| Step | Tx |
+| --- | --- |
+| Buyer locks 8.00 USDC | [bfd63de0…](https://stellar.expert/explorer/testnet/tx/bfd63de05d09bc612b5d75a2e3e79e2cad2f05e7cb2a5552f3f5a2c9507d7b25) |
+| Supplier accepts | [c8d253d0…](https://stellar.expert/explorer/testnet/tx/c8d253d06a2077659e7ba293d12ef222cc45797d53d60488163005644b10419a) |
+| Receiver seals | [4437b6b6…](https://stellar.expert/explorer/testnet/tx/4437b6b67a2e54556c89f306c3e94a25d60c0be65d2969d6904da771f2e1e1b6) |
+| Rep seals | [ca2d3044…](https://stellar.expert/explorer/testnet/tx/ca2d30449e13a031a6ca46ae5dab5931000e0059ef9fada386b728725327673f) |
+| Receiver unseals: 4 | [c037160d…](https://stellar.expert/explorer/testnet/tx/c037160d7c0be3b85b92801ef906828183399219c09282c708fd88bd1b02d616) |
+| Rep unseals: 4 | [00f48823…](https://stellar.expert/explorer/testnet/tx/00f48823c608815598a68716e201d1adc7590ce5cd4a5a4e66c6414cffcde89d) |
+| Agent submits the invoice | [d0e61532…](https://stellar.expert/explorer/testnet/tx/d0e61532b8c446daf022fccce39857a51decb7dab7c184ee3edac1777f5f4994) |
+
+## Order #3, left open: waiting for the count
+
+5 bags of cement, 5.00 USDC, due 31 January 2027. Accepted, with the money locked and nothing counted yet. Also made with `npm run demo-orders`.
+
+| Step | Tx |
+| --- | --- |
+| Buyer locks 5.00 USDC | [927417b3…](https://stellar.expert/explorer/testnet/tx/927417b341786c9a4684bbd7058e0887ccf0e45f26c70d7535986d1e01049ff5) |
+| Supplier accepts | [2ddfd628…](https://stellar.expert/explorer/testnet/tx/2ddfd628fcea18593ec9c719bad6bf5e56a7447eb20cbc526df308cc0a4786ef) |
 
 ## Payouts sent on to other chains
 

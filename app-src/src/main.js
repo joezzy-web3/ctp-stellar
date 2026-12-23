@@ -234,7 +234,9 @@ async function dryRun() {
   paint();
   try {
     const admin = state.admin ?? (state.admin = (await reader.config()).admin);
-    const sim = await reader.simulate('create_order', [arg.newOrder(toNewOrder(state.draft))], admin);
+    const order = toNewOrder(state.draft);
+    const sim = await reader.simulate('create_order', [arg.newOrder(order)], admin);
+    if (!sim.ok) sim.error = await reader.explainCreate(sim.error, order, admin);
     if (sim.ok) state.review = { state: 'ok' };
     else if (/balance/i.test(sim.error)) state.review = { state: 'no', text: 'the buyer’s USDC balance is too low for this order.' };
     else state.review = { state: 'no', error: contractError(sim.error), text: sim.error.split('\n')[0].slice(0, 140) };

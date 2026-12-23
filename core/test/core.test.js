@@ -256,8 +256,18 @@ test('orders() reads closed orders once', async () => {
   assert.deepEqual(all.map((o) => o.id), [1, 2, 3, 4]);
 });
 
-test('the token running out of balance is not mistaken for our own error 10', () => {
-  const token = 'HostError: Error(Contract, #10)\n data:["balance is not sufficient to spend", GCU4, 0, 50000000]';
-  assert.equal(contractError(token).name, 'NotEnoughBalance');
-  assert.equal(contractError('HostError: Error(Contract, #10)').name, 'BadOrderSigners');
+test('running out of USDC is not mistaken for our own error 10', async () => {
+  const { nativeToScVal, Account } = await import('@stellar/stellar-sdk');
+  const raw = 'HostError: Error(Contract, #10)';
+  const holding = (units) => {
+    let n = 0;
+    const config = nativeToScVal({ token: TESTNET.usdc });
+    return createEscrow({ server: {
+      getAccount: async (a) => new Account(a, '1'),
+      simulateTransaction: async () => ({ transactionData: 'x', result: { retval: n++ ? nativeToScVal(units, { type: 'i128' }) : config } }),
+    } });
+  };
+  const why = async (units) => contractError(await holding(units).explainCreate(raw, { amount: '50000000' }, TESTNET.readAccount)).name;
+  assert.equal(await why(20000000n), 'NotEnoughBalance');
+  assert.equal(await why(50000000n), 'BadOrderSigners');
 });

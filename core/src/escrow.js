@@ -174,9 +174,33 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
         throw e;
       }
     },
+    /**
+     * Error 10 has two meanings: ours (bad counters) and the token's (not enough balance), and the
+     * node doesn't say which. So look at the buyer's balance, and say so when that's the reason.
+     */
+    async explainCreate(error, p, from) {
+      if (!/Error\(Contract, #10\)/.test(error)) return error;
+      try {
+        const { token } = await read('config');
+        const sim = await rpcServer.simulateTransaction(
+          new TransactionBuilder(await rpcServer.getAccount(source), { fee: BASE_FEE, networkPassphrase: passphrase })
+            .addOperation(new Contract(token).call('balance', arg.address(from)))
+            .setTimeout(60)
+            .build(),
+        );
+        if (rpc.Api.isSimulationError(sim)) return error;
+        return BigInt(scValToNative(sim.result.retval)) < BigInt(p.amount) ? `not enough balance: ${error}` : error;
+      } catch {
+        return error;
+      }
+    },
     /** Buyer only (the escrow admin). Locks `amount` from the buyer into the escrow. */
     async createOrder(p, from) {
-      return write('create_order', [arg.newOrder(p)], from);
+      try {
+        return await write('create_order', [arg.newOrder(p)], from);
+      } catch (e) {
+        throw new Error(await this.explainCreate(String(e?.message ?? e), p, from));
+      }
     },
     /** Supplier only. Agrees the date and names who counts for the supplier at the gate. */
     async acceptOrder(supplier, id, invoiceBy, rep) {
