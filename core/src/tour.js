@@ -13,9 +13,7 @@ import './escrows.js';
 import { sealHash } from './seal.js';
 import { buyPreclear } from './x402.js';
 
-const QTY = 10;
 const PRICE = 10_000_000n; // 1.00 TUSD, 7 decimals
-const AMOUNT = PRICE * BigInt(QTY);
 const TITLE = 'Rice, 50 kg bag';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
@@ -36,8 +34,20 @@ export async function retry(fn, { when = () => true, tries = 4, waitMs = 1500 } 
   }
 }
 
-/** Runs the tour. `step` is called with each result: { title, text, ok, tx?, code?, kind }. */
-export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch } = {}) {
+/**
+ * Runs the tour. `step` is called with each result: { title, text, ok, tx?, code?, kind }.
+ *
+ * With a `person`, a real one takes the receiver's place and counts with their own account:
+ *   address              their account, G… or C…
+ *   qty                  how many units are really there (the rep, honest, counts this many)
+ *   seal({escrow, id})   resolves to { qty, salt, hash } once they have sealed a count
+ *   unseal({escrow, id, qty, salt})  resolves to { hash } once they have unsealed it
+ * Count wrong and the run ends with the money held, which is the contract doing its job.
+ */
+export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch, person = null } = {}) {
+  const QTY = person?.qty ?? 10;
+  const AMOUNT = PRICE * BigInt(QTY);
+  const total = `${QTY}.00 TUSD`;
   const server = new rpc.Server(net.rpcUrl);
   // The public node can briefly miss an account it already served, or drop a connection.
   const flaky = (m) => /account not found|fetch failed|network|timeout|socket|ECONN/i.test(m);
@@ -47,7 +57,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
   }
   const pass = net.passphrase;
   const cast = Object.fromEntries(['buyer', 'supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer', 'lender'].map((k) => [k, Keypair.random()]));
-  const pk = (k) => cast[k].publicKey();
+  const pk = (k) => (k === 'receiver' && person ? person.address : cast[k].publicKey());
   const byAddress = new Map(Object.values(cast).map((kp) => [kp.publicKey(), kp]));
   const links = [];
   const say = (s) => {
@@ -77,9 +87,9 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
   // 1. A fresh cast, funded from one Friendbot account.
   const fb = await fetchFn(`${net.friendbot}?addr=${pk('buyer')}`);
   if (!fb.ok) throw new Error('Friendbot did not fund the account; try again in a minute');
-  const others = ['supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer', 'lender'];
+  const others = ['supplier', ...(person ? [] : ['receiver']), 'rep', 'agent', 'referee', 'issuer', 'lender'];
   let r = await send(others.map((k) => Operation.createAccount({ destination: pk(k), startingBalance: '500' })), 'buyer', ['buyer']);
-  say({ kind: 'setup', ok: true, title: 'A fresh cast', text: 'Buyer, supplier, receiver, rep, agent and referee: new testnet accounts, made for this run.', tx: r.hash });
+  say({ kind: 'setup', ok: true, title: 'A fresh cast', text: person ? 'Buyer, supplier, rep, agent and referee: new testnet accounts, made for this run. You are the receiver.' : 'Buyer, supplier, receiver, rep, agent and referee: new testnet accounts, made for this run.', tx: r.hash });
 
   const tusd = new Asset('TUSD', pk('issuer'));
   r = await send(
@@ -129,7 +139,8 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
 
   // Tries a call that should be refused; reports the check the contract names.
   async function attack(title, method, args, from, expect) {
-    const sim = await esc.simulate(method, args, pk(from));
+    // Only a G… account can be the source of a dry run; the call still names who it is for.
+    const sim = await esc.simulate(method, args, from === 'receiver' && person ? pk('buyer') : pk(from));
     const ce = sim.ok ? null : contractError(sim.error);
     const ok = Boolean(ce && (!expect || ce.name === expect));
     say({ kind: 'attack', ok, title, text: ce ? `Refused: ${ce.words}.` : 'The contract allowed it: this attack should have failed.', code: ce?.code });
@@ -139,7 +150,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
   const invoiceBy = Math.floor(Date.now() / 1000) + 86_400;
   r = await esc.write('create_order', [arg.newOrder({ title: TITLE, supplier: pk('supplier'), expected_qty: QTY, amount: AMOUNT.toString(), receiver: pk('receiver'), approver: null, invoice_by: invoiceBy, agent: pk('agent'), referee: pk('referee') })], pk('buyer'));
   const id = Number(r.value);
-  say({ kind: 'step', ok: true, title: `Order #${id}: ${TITLE}`, text: '10.00 TUSD moves from the buyer into the escrow.', tx: r.hash });
+  say({ kind: 'step', ok: true, title: `Order #${id}: ${TITLE}`, text: person ? 'The money moves from the buyer into the escrow. How many bags were ordered stays off this page until you’ve counted.' : `${total} moves from the buyer into the escrow.`, tx: r.hash });
 
   r = await esc.write('accept_order', [arg.address(pk('supplier')), arg.u64(id), arg.u64(invoiceBy), arg.address(pk('rep'))], pk('supplier'));
   say({ kind: 'step', ok: true, title: 'The supplier accepts', text: 'It agrees the date and names its rep, who counts for it at the gate.', tx: r.hash });
@@ -148,21 +159,33 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
 
   // 4. Blind counts: seal, then unseal.
   const seals = {};
-  for (const who of ['receiver', 'rep']) {
+  let mine = null;
+  for (const who of ['rep', 'receiver']) {
+    if (who === 'receiver' && person) {
+      mine = await person.seal({ escrow: escrowId, id });
+      seals.receiver = mine.salt;
+      say({ kind: 'step', ok: true, title: 'You seal your count', text: 'Signed by your fingerprint. Only a hash goes on-chain; nobody can read your number.', tx: mine.hash });
+      continue;
+    }
     const salt = randomHex();
     seals[who] = salt;
     r = await esc.write('commit_count', [arg.address(pk(who)), arg.u64(id), arg.bytes32(sealHash(id, 0, pk(who), QTY, salt))], pk(who));
     say({ kind: 'step', ok: true, title: `The ${who} seals a count`, text: 'Only a fingerprint goes on-chain; nobody can read the number.', tx: r.hash });
   }
   await attack('The referee rules before the counts are unsealed', 'rule', [arg.address(pk('referee')), arg.u64(id), nativeToScVal(1, { type: 'u32' })], 'referee', 'CountsStillSealed');
-  await attack('The receiver unseals a different number than it sealed', 'reveal_count', [arg.address(pk('receiver')), arg.u64(id), arg.u64(QTY - 1), arg.bytes32(seals.receiver)], 'receiver', 'RevealDoesNotMatchCommit');
-  for (const who of ['receiver', 'rep']) {
+  await attack('The receiver unseals a different number than it sealed', 'reveal_count', [arg.address(pk('receiver')), arg.u64(id), arg.u64((mine?.qty ?? QTY) + 1), arg.bytes32(seals.receiver)], 'receiver', 'RevealDoesNotMatchCommit');
+  for (const who of ['rep', 'receiver']) {
+    if (who === 'receiver' && person) {
+      r = await person.unseal({ escrow: escrowId, id, ...mine });
+      say({ kind: 'step', ok: true, title: `You unseal: ${mine.qty}`, text: mine.qty === QTY ? 'It matches the rep’s count and the order.' : `The rep counted ${QTY}. The counts disagree, so the money can’t move.`, tx: r.hash });
+      continue;
+    }
     r = await esc.write('reveal_count', [arg.address(pk(who)), arg.u64(id), arg.u64(QTY), arg.bytes32(seals[who])], pk(who));
     say({ kind: 'step', ok: true, title: `The ${who} unseals: ${QTY}`, text: 'It matches its seal.', tx: r.hash });
   }
 
   // 5. The agent's invoice.
-  const invoiceText = `INVOICE TOUR-${id}\nPO #${id}\n${TITLE}\nTotal 10.00 TUSD\n`;
+  const invoiceText = `INVOICE TOUR-${id}\nPO #${id}\n${TITLE}\nTotal ${total}\n`;
   const invoiceHash = hex(hash(Buffer.from(invoiceText)));
   r = await esc.write('submit_invoice', [arg.address(pk('agent')), arg.u64(id), arg.bytes32(invoiceHash), arg.i128(AMOUNT)], pk('agent'));
   const held = await esc.preview(id);
@@ -210,7 +233,8 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch 
   const verdict = Number(r.value?.verdict ?? r.value);
   const after = await esc.preview(id);
   const paid = after.paid === true || verdict === 1;
-  say({ kind: 'step', ok: paid, title: paid ? 'Cleared: 10.00 TUSD paid to the supplier' : 'Held', text: paid ? 'All five checks pass, so the agent’s request goes through.' : `Codes: ${after.codes.join(', ')}`, tx: r.hash });
+  const heldRight = Boolean(person) && mine.qty !== QTY && after.codes.includes(3);
+  say({ kind: 'step', ok: paid || heldRight, title: paid ? `Cleared: ${total} paid to the supplier` : heldRight ? `Held: ${total} stays in the escrow` : 'Held', text: paid ? 'All five checks pass, so the agent’s request goes through.' : heldRight ? 'The invoice is approved and the agent asked, but your count disagrees. The refusal is on-chain.' : `Codes: ${after.codes.join(', ')}`, tx: r.hash });
 
-  return { escrow: escrowId, order: id, paid, links, token };
+  return { escrow: escrowId, order: id, paid, links, token, ...(person ? { counted: mine.qty, there: QTY } : {}) };
 }

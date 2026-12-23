@@ -4,7 +4,7 @@
 // It also tries to seal for someone else. Every key is new and lives only in this run.
 import { Asset, Keypair, TransactionBuilder, hash, rpc } from '@stellar/stellar-sdk';
 import { MemoryStorage } from 'smart-account-kit';
-import { TESTNET, arg, createEscrow, deployEscrow, retry, sealHash } from '@ctp/core';
+import { TESTNET, arg, createEscrow, deployEscrow, retry, runTour, sealHash } from '@ctp/core';
 import { createTouch } from '../src/touch-kit.js';
 import { badCounter } from '../src/touch.js';
 import { softPasskey } from '../test/soft-passkey.js';
@@ -74,3 +74,20 @@ await new Promise((ok) => setTimeout(ok, Math.max(0, 75_000 - (Date.now() - list
 r = await esc.executePayment(pk('agent'), id, Buffer.from(Keypair.random().rawPublicKey()).toString('hex'));
 must((await esc.preview(id)).paid, 'the order was not paid');
 say('Cleared: the supplier is paid', r.hash);
+
+// Judge mode with a person in it: the same tour, where the receiver is a passkey account that
+// counts one bag short. Every step must land, and the money must stay put.
+const salt2 = Buffer.from(Keypair.random().rawPublicKey()).toString('hex');
+const wrong = await runTour((x) => {
+  must(x.ok, `${x.title}: ${x.text}`);
+  console.log(`  ${x.kind === 'attack' ? 'refused' : 'ok'}  ${x.title}${x.tx ? `\n    ${TESTNET.explorer}/tx/${x.tx}` : ''}`);
+}, {
+  person: {
+    address: addr.receiver,
+    qty: 9,
+    seal: async (t) => ({ qty: 8, salt: salt2, hash: (await people.receiver.commitCount(t.escrow, addr.receiver, t.id, sealHash(t.id, 0, addr.receiver, 8, salt2))).hash }),
+    unseal: (t) => people.receiver.revealCount(t.escrow, addr.receiver, t.id, t.qty, t.salt),
+  },
+});
+must(!wrong.paid && wrong.counted === 8 && wrong.there === 9, 'a wrong count must hold the money');
+say('Judge mode, counted wrong by a person: the money stayed in the escrow');

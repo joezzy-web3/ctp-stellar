@@ -8,7 +8,7 @@ import { dashboard } from './dashboard.js';
 import { sortOrders } from './orderlist.js';
 import { archiveSent, formHints, lastFourMatch, readForm, allSends, saveSent, secondsLeft, sendPage, sendsCsv, sentRecord, transfersPage } from './sendout.js';
 import { roleDashboard } from './roledash.js';
-import { judgePage } from './judge.js';
+import { bagsToCount, judgePage } from './judge.js';
 import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
 import { CAST, peoplePage, readPeople } from './people.js';
 import { countsPage, roleOn, sealKey } from './signer.js';
@@ -17,7 +17,7 @@ import { ROLES, shell } from './shell.js';
 import { nextStep } from './steps.js';
 import { isCounter, isG, store } from './util.js';
 import * as wallet from './wallet.js';
-import { badCounter, createTouchAccount, inviteLink, touchInUse, touchSigner, useTouch, warmTouch } from './touch.js';
+import { badCounter, canTouch, createTouchAccount, touchAccount, inviteLink, touchInUse, touchSigner, useTouch, warmTouch } from './touch.js';
 
 globalThis.Buffer ??= Buffer;
 
@@ -445,9 +445,10 @@ async function sha256Hex(buf) {
 }
 
 /** Judge mode: runs the tour and repaints as each step lands. */
-async function startTour() {
+async function startTour({ touch = false } = {}) {
   const t = state.tour;
-  Object.assign(t, { running: true, started: Date.now(), steps: [], result: null, error: null, elapsed: 0 });
+  Object.assign(t, { running: true, touch, started: Date.now(), steps: [], result: null, error: null, elapsed: 0, ask: null, bags: 0 });
+  state.inputs['tour-qty'] = '';
   const tick = setInterval(() => {
     t.elapsed = Math.round((Date.now() - t.started) / 1000);
     if (route().role === 'judge') {
@@ -457,18 +458,66 @@ async function startTour() {
   }, 1000);
   paint();
   try {
+    // The passkey comes first: phones only allow it right after the tap.
+    const person = touch ? await judgeAsReceiver(t) : null;
     t.result = await runTour((s) => {
       t.steps.push(s);
       if (route().role === 'judge') paint();
-    });
+    }, { person });
   } catch (e) {
-    t.error = `The tour stopped: ${String(e?.message ?? e).slice(0, 160)}. Press run to start again.`;
+    t.error = e?.stopped ? 'You stopped the tour. Nothing of yours was used.' : `The tour stopped: ${String(e?.message ?? e).slice(0, 160)} Press run to start again.`;
   } finally {
     clearInterval(tick);
     t.running = false;
+    t.ask = null;
     t.elapsed = Math.round((Date.now() - t.started) / 1000);
     paint();
   }
+}
+
+/** The judge takes the receiver's place in the tour, with their own fingerprint account. */
+async function judgeAsReceiver(t) {
+  const address = touchAccount() ?? (await createTouchAccount()).address;
+  t.bags = bagsToCount();
+  // Shows a question in the page and waits until its button has signed and landed.
+  const ask = (kind, about) => new Promise((done, stop) => {
+    t.ask = { kind, ...about, done, stop, busy: false, note: null };
+    paint();
+    document.getElementById('tour-ask')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  return { address, qty: t.bags, seal: (o) => ask('count', { ...o, address }), unseal: (o) => ask('unseal', { ...o, address }) };
+}
+
+/** The judge pressed Seal or Unseal: sign it with a touch, then let the tour go on. */
+async function answerTour() {
+  const a = state.tour.ask;
+  if (!a || a.busy) return;
+  const raw = String(state.inputs['tour-qty'] ?? '').trim();
+  if (a.kind === 'count' && !/^[1-9]\d{0,3}$/.test(raw)) {
+    a.note = 'Type how many bags you see.';
+    return paint();
+  }
+  a.busy = true;
+  a.note = null;
+  paint();
+  try {
+    const by = touchSigner(a.escrow);
+    if (a.kind === 'count') {
+      const qty = Number(raw);
+      a.salt ??= randomSalt();
+      const r = await by.commitCount(a.address, a.id, sealHash(a.id, 0, a.address, qty, a.salt));
+      state.tour.ask = null;
+      a.done({ qty, salt: a.salt, hash: r.hash });
+    } else {
+      const r = await by.revealCount(a.address, a.id, a.qty, a.salt);
+      state.tour.ask = null;
+      a.done({ hash: r.hash });
+    }
+  } catch (e) {
+    a.busy = false;
+    a.note = String(e?.message ?? e).slice(0, 160);
+  }
+  paint();
 }
 
 function download(name, text) {
@@ -845,6 +894,13 @@ root.addEventListener('click', async (ev) => {
     }
     case 'tour':
       return startTour();
+    case 'tour-touch':
+      return startTour({ touch: true });
+    case 'tour-answer':
+      return answerTour();
+    case 'tour-stop':
+      state.tour.ask?.stop(Object.assign(new Error('stopped'), { stopped: true }));
+      return;
     case 'new-again':
       state.created = null;
       return paint();
@@ -936,7 +992,8 @@ window.addEventListener('hashchange', () => {
 
 /** Phones only allow a passkey right after a tap, so the kit has to be loaded before it. */
 function warmCounts() {
-  if (route().role === 'signer' && (!state.wallet.address || state.wallet.touch)) warmTouch();
+  const r = route().role;
+  if ((r === 'signer' && (!state.wallet.address || state.wallet.touch)) || (r === 'judge' && canTouch())) warmTouch();
 }
 
 paint();

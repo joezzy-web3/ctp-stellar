@@ -6,6 +6,7 @@ import { badCounter, touchError } from '../src/touch.js';
 import { countsPage } from '../src/signer.js';
 import { checkStep } from '../src/buyer-new.js';
 import { shell } from '../src/shell.js';
+import { judgePage, pile } from '../src/judge.js';
 import { isCounter, isG } from '../src/util.js';
 
 const C = StrKey.encodeContract(new Uint8Array(32).fill(7));
@@ -58,4 +59,17 @@ test('an invited counter sees only the count, not the console', () => {
   const html = shell({ flash: null }, { role: 'signer', page: 'touch' }, '<p>count</p>');
   assert.match(html, /count/);
   assert.doesNotMatch(html, /Buyer|Switch|Connect wallet/);
+});
+
+test('in the tour, the judge sees bags to count, never the number', () => {
+  assert.equal(pile(9).match(/aria-label="bag"/g).length, 9);
+  const tour = { running: true, touch: true, started: 1, steps: [], result: null, error: null, bags: 9, ask: { kind: 'count', busy: false, note: null } };
+  const html = judgePage({ tour, inputs: {}, explorer: '' }).replace(/<svg[\s\S]*?<\/svg>/g, '');
+  assert.match(html, /Seal with fingerprint/);
+  assert.doesNotMatch(html, /\b9\b/);
+});
+
+test('a wrong count ends as a held order, told plainly', () => {
+  const tour = { running: false, started: 1, steps: [], error: null, ask: null, result: { paid: false, counted: 8, there: 9, links: [], escrow: C } };
+  assert.match(judgePage({ tour, inputs: {}, explorer: '' }), /You counted 8, the rep counted 9\. The money stayed put\./);
 });
