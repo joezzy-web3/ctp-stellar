@@ -32,6 +32,29 @@ That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contrac
 | **Market fit** | [Business email compromise cost $3.05 billion in 2025](#why-now). This stops the payment, before anyone needs a refund. |
 | **Code quality** | 150 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
 
+## How to run
+
+**Nothing to set up:** the [live app](https://cleartopay-stellar.vercel.app/app/#/judge) runs on Stellar testnet. No wallet needed for Judge mode.
+
+**From a clone, one command.** You need [Node 22](https://nodejs.org). No keys, no `.env`, no accounts: the run makes its own.
+
+```bash
+git clone https://github.com/joezzy-web3/ctp-stellar && cd ctp-stellar/core && npm ci && npm run tour
+```
+
+In about two minutes it deploys an escrow on testnet, plays one order to payment, tries seven attacks, and prints a link for every transaction. It exits with an error if any attack gets through.
+
+| To run | From the repo root |
+| --- | --- |
+| The app, on your machine | `npx serve web`, then open the address it prints, plus `/app/` |
+| The fingerprint count, end to end | `cd app-src && npm ci && npm run touch-live` |
+| The agent, read-only | `cd agent && npm ci && npm run agent -- --once` |
+| The contract's tests (needs [Rust](https://rustup.rs)) | `cargo test --package ctp-escrow` |
+
+The only optional settings are for the agent: a key to let it sign, one for AI mode, and one for buying pre-clears. All are explained in [`agent/.env.example`](agent/.env.example).
+
+**The live escrow:** [`CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W`](https://stellar.expert/explorer/testnet/contract/CBVDNU5TS4DDZ4HEQLZVBLL4KBNOQZZTAAUZUJZHSHVKVIIJAPFDGE7W), with [three orders at three different stages](DEPLOYMENT.md).
+
 ## Why now
 
 - **$3.05 billion** was lost to business email compromise in 2025, across 24,768 complaints. That's about **$123,000 each time**. ([FBI IC3 2025 report](https://www.ic3.gov/AnnualReport/Reports/2025_IC3Report.pdf))
@@ -160,11 +183,7 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 | [`agent`](agent) | The agent loop and MCP server, 17 tests |
 | [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 30 tests, bundled into `web/` |
 
-```bash
-cargo test --package ctp-escrow                # the contract
-cd core && npm ci && npm run tour              # the judge tour, from your terminal
-cd agent && npm ci && npm run agent -- --once  # the agent, read-only without a key
-```
+To run any of it, see [How to run](#how-to-run).
 
 CI checks formatting and lints, builds the contract, runs the tests, and fails if a committed bundle doesn't match its source.
 
