@@ -4,7 +4,7 @@ import { liveStatus } from './dashboard.js';
 import { roleOn } from './signer.js';
 import { pageOf } from './orderlist.js';
 import { waitingOn } from './steps.js';
-import { blindTitle, esc, isSample } from './util.js';
+import { blindTitle, esc, isSample, rowStatus } from './util.js';
 
 const sum = (list) => list.reduce((a, o) => a + BigInt(o.amount), 0n).toString();
 const approved = (o) => o.invoice && o.supplier_approval && o.supplier_approval.invoice_hash === o.invoice.invoice_hash && o.supplier_approval.amount === o.invoice.amount;
@@ -23,17 +23,17 @@ function list(state, key, orders, mine, yourMove, emptyText, { blind = false } =
       return `<button type="button" class="orow" data-order="${o.id}" data-go="1">
         <span class="oid">#${o.id}</span>
         <span class="otext"><b>${esc((blind ? blindTitle(o.title) : o.title) || `Order ${o.id}`)}</b><small>${blind ? 'Count what arrives' : `${esc(unitsToUsdc(o.amount))} USDC`}</small></span>
-        <span class="st ${you ? 'you' : w.kind}">${esc(you ?? w.text)}</span>
+        ${rowStatus(you ?? w.text, you ? 'you' : '')}
       </button>`;
     })
     .join('');
-  return `<section class="card olist2"><div class="card-h"><b>${mine ? 'Orders that name you' : isSample(state) ? 'Sample orders' : 'All orders'}</b><span class="hint">Click one to act on it</span></div>${p.bar}${rows}${p.empty}${p.pager}</section>`;
+  return `<section class="card olist2"><div class="card-h"><b>${mine ? 'Orders that name you' : isSample(state) ? 'Sample orders' : 'All orders'}</b></div>${p.bar}${rows}${p.empty}${p.pager}</section>`;
 }
 
 export function roleDashboard(state, role) {
   const me = state.wallet.address;
   const head = `<header class="top"><h1>Dashboard</h1><div class="top-r">${liveStatus(state)}<button type="button" class="btn line" data-act="refresh">Refresh</button></div></header>`;
-  const note = me ? '' : '<p class="aside">These are samples. Connect your wallet to see the orders that name you.</p>';
+  const note = me || isSample(state) ? '' : '<p class="aside">Connect your wallet to see only the orders that name you.</p>';
   const all = state.orders;
 
   if (role === 'supplier') {
@@ -47,7 +47,7 @@ export function roleDashboard(state, role) {
     return `${head}${note}
       <div class="kpis">
         ${card('butter', 'To accept', toAccept.length, toAccept.length ? 'orders waiting for your yes' : 'nothing waiting')}
-        ${card('sage', 'Invoices to approve', toApprove.length + ready.length, ready.length ? `${ready.length} ready to pay you now` : 'your approval is one of the five checks')}
+        ${card('sage', 'Invoices to approve', toApprove.length + ready.length, ready.length ? `${ready.length} ready to pay you now` : toApprove.length ? 'waiting for your approval' : 'nothing waiting')}
         ${card('sky', 'Paid to you', `${unitsToUsdc(sum(paid))} <small>USDC</small>`, `${paid.length} paid order${paid.length === 1 ? '' : 's'}`)}
       </div>
       ${list(state, `dash-${role}`, mine, Boolean(me), move, 'No orders name this supplier yet.')}`;

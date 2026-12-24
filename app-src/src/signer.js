@@ -1,5 +1,6 @@
 // Delivery signer: seal a blind count, then unseal it once both gate counters have sealed.
 // The number and its salt stay in this browser (and in a file you download) until you unseal.
+import { firstLoad, skeleton } from './skeleton.js';
 import { ROLE } from '@ctp/core';
 import { accordion } from './orderlist.js';
 import { touchCard, touchStart } from './touch.js';
@@ -30,11 +31,13 @@ function stage(o, me, saved) {
   return { k: saved ? 'unseal' : 'nosalt' };
 }
 
-export function countsPage(state) {
+export function countsPage(state, { bare = false } = {}) {
   const me = state.wallet.address;
   const open = state.orders.filter((o) => o.accepted && !o.paid && !o.refunded);
   const own = me ? open.filter((o) => roleOn(o, me)) : [];
-  const head = '<header class="top"><h1>My counts</h1><span class="hint">Count what arrived. Nobody sees your number until both seals are in.</span></header>';
+  // The guide above already says how it works; an invited counter has no guide, so the line stays.
+  const head = `<header class="top"><h1>My counts</h1>${bare ? '<span class="hint">Count what arrived. Nobody sees your number until both seals are in.</span>' : ''}</header>`;
+  if (firstLoad(state)) return `${head}${me ? '' : touchStart(state)}${state.error ? '<section class="card empty">Can’t reach Stellar right now. This page keeps trying.</section>' : skeleton('cards')}`;
   if (!me) {
     const rows = open.map((o) => `<li><b>#${o.id}</b><span>${esc(blindTitle(o.title) || `Order ${o.id}`)}</span><span class="mono">receiver ${esc(short(o.receiver))} · rep ${esc(short(o.rep))}</span><span>${o.commits.length} sealed · ${o.reveals.length} unsealed</span></li>`).join('');
     return `${head}${touchStart(state)}${open.length ? `<section class="card"><ul class="olist">${rows}</ul></section>` : '<section class="card empty">No accepted orders waiting for counts.</section>'}`;
@@ -73,7 +76,7 @@ export function countsPage(state) {
       ${noteHtml}
     </section>`;
   };
-  const WORDS = { seal: ['To count', 'hold'], unseal: ['To unseal', 'hold'], nosalt: ['Needs your seal', 'hold'], wait: ['Sealed', 'muted'], done: ['Counted', 'ok'] };
+  const WORDS = { seal: ['To count', 'you'], unseal: ['To unseal', 'you'], nosalt: ['Needs your seal', 'bad'], wait: ['Sealed'], done: ['Counted'] };
   const rowState = (o) => { const [text, kind] = WORDS[stageOf(o).k]; return { text, kind }; };
   const cards = accordion(state, 'counts', own, { blind: true, render, rowState, yours: (o) => ['seal', 'unseal', 'nosalt'].includes(stageOf(o).k) });
   return `${head}${mine}${cards}`;

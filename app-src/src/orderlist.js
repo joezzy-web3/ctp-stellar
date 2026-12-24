@@ -1,5 +1,5 @@
 // Every list of orders: tabs, search, eight to a page, and what needs doing first.
-import { blindTitle, esc, usdc } from './util.js';
+import { blindTitle, esc, rowStatus, usdc } from './util.js';
 
 export const PER_PAGE = 8;
 const closed = (o) => o.paid || o.refunded;
@@ -75,7 +75,7 @@ export function accordion(state, key, orders, { render, rowState, yours, blind =
       const s = rowState(o);
       const on = o.id === opened;
       const row = `<button type="button" class="orow arow${on ? ' on' : ''}" aria-expanded="${on}" data-act="list-open" data-list="${key}" data-oid="${o.id}">
-        <span class="oid">#${o.id}</span><span class="otext"><b>${esc((blind ? blindTitle(o.title) : o.title) || `Order ${o.id}`)}</b><small>${blind ? 'Count what arrives' : `${esc(usdc(o.invoice?.amount ?? o.amount))} USDC`}</small></span><span class="st ${s.kind}">${esc(s.text)}</span></button>`;
+        <span class="oid">#${o.id}</span><span class="otext"><b>${esc((blind ? blindTitle(o.title) : o.title) || `Order ${o.id}`)}</b><small>${blind ? 'Count what arrives' : `${esc(usdc(o.invoice?.amount ?? o.amount))} USDC`}</small></span>${rowStatus(s.text, s.kind)}</button>`;
       return on ? `${row}<div class="aopen">${render(o)}</div>` : row;
     })
     .join('');

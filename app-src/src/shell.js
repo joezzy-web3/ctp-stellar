@@ -101,7 +101,8 @@ function roleCard(state, route) {
     who = short(w.address);
     const mine = walletRoles(state);
     const label = w.role ? ROLE[w.role] : null;
-    if (!w.onTestnet) note = '<p class="rc-note warn">Your wallet is not on Testnet. Switch it in the wallet’s settings.</p>';
+    if (state.updatedAt === null) note = '<p class="rc-note">Checking this wallet…</p>';
+    else if (!w.onTestnet) note = '<p class="rc-note warn">Your wallet is not on Testnet. Switch it in the wallet’s settings.</p>';
     else if (w.touch) note = `<p class="rc-note${mine.includes('signer') || state.orders.some((o) => o.receiver === w.address || o.approver === w.address) ? ' ok' : ''}">Fingerprint account. It only counts; it never holds money.</p>`;
     else if (mine.includes(route.role)) note = `<p class="rc-note ok">This wallet is the ${esc(label && route.role === 'signer' ? label.toLowerCase() : r.name.toLowerCase())} here.</p>`;
     else if (['buyer', 'supplier', 'signer'].includes(route.role))

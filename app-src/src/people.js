@@ -30,7 +30,7 @@ export function peoplePage(state) {
   const rows = PEOPLE.map(([name, key, what]) => {
     const a = CAST[key];
     const l = live[key];
-    const status = l == null ? '<span class="hint">checking…</span>' : `<span class="st ${l.ok ? 'ok' : 'hold'}">${esc(l.text)}</span>`;
+    const status = l == null ? '<span class="hint">checking…</span>' : `<span class="st ${l.ok ? 'quiet' : 'hold'}">${esc(l.text)}</span>`;
     return `<div class="prow"><div><b>${esc(name)}</b><span class="hint">${esc(what)}</span></div><a class="mono" href="${esc(state.explorer)}/account/${esc(a)}" target="_blank" rel="noopener">${esc(a.slice(0, 6))}…${esc(a.slice(-6))}</a>${status}</div>`;
   }).join('');
   return `

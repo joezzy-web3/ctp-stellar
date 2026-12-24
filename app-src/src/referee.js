@@ -38,5 +38,5 @@ export function disputesPage(state, now = Date.now() / 1000) {
       <div class="acts end">${btn(2, 'Refund the buyer', 'Refunded', 'line')}${btn(1, 'It was delivered', 'Ruled', 'pri')}</div>
     </section>`;
   };
-  return `${head}${accordion(state, 'disputes', own, { render, rowState: (o) => (disputeOf(o, now).ready ? { text: 'Ready to rule', kind: 'hold' } : { text: 'Waiting for the counts', kind: 'muted' }) })}`;
+  return `${head}${accordion(state, 'disputes', own, { render, rowState: (o) => (disputeOf(o, now).ready ? { text: 'Ready to rule', kind: 'you' } : { text: 'Waiting for the counts' }) })}`;
 }

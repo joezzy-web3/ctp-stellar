@@ -27,13 +27,13 @@ function gate(state, o) {
   return { ok: true };
 }
 
-const head = (title, sub) => `<header class="top"><h1>${esc(title)}</h1><span class="hint">${esc(sub)}</span></header>`;
+const head = (title, sub) => `<header class="top"><h1>${esc(title)}</h1>${sub ? `<span class="hint">${esc(sub)}</span>` : ''}</header>`;
 const lookingLine = (looking) => (looking ? '<p class="aside">You’re looking without the supplier’s wallet, so every supplier’s orders show. Signing needs the supplier’s wallet.</p>' : '');
 
 export function acceptPage(state) {
   const open = state.orders.filter((o) => !o.accepted && !o.paid && !o.refunded);
   const { own, looking } = mine(state, open);
-  if (!own.length) return `${head('To accept', 'Orders waiting for your yes.')}<section class="card empty">Nothing to accept right now.</section>`;
+  if (!own.length) return `${head('To accept')}<section class="card empty">Nothing to accept right now.</section>`;
   const render = (o) => {
       const g = gate(state, o);
       const rep = state.inputs[`rep-${o.id}`] ?? '';
@@ -56,8 +56,8 @@ export function acceptPage(state) {
       <div class="acts end">${signButton({ name: `accept-${o.id}`, stage: signStage(state, `accept-${o.id}`), attrs: `data-act="accept" data-order="${o.id}"`, ask: 'Accept and name rep', busy: 'Waiting for your wallet…', done: 'Accepted', ok: g.ok })}</div>
     </section>`;
   };
-  const cards = accordion(state, 'accept', own, { render, rowState: (o) => ({ text: `By ${niceDateTs(o.invoice_by)}`, kind: 'hold' }) });
-  return `${head('To accept', 'Agree the date and name who counts for you.')}${lookingLine(looking)}${cards}`;
+  const cards = accordion(state, 'accept', own, { render, rowState: (o) => ({ text: `By ${niceDateTs(o.invoice_by)}` }) });
+  return `${head('To accept')}${lookingLine(looking)}${cards}`;
 }
 
 export function invoicesPage(state) {
@@ -104,7 +104,7 @@ export function invoicesPage(state) {
     </section>`;
   };
   const rowState = (o) =>
-    o.paid ? { text: 'Paid', kind: 'ok' } : !approvedOn(o) ? { text: 'To approve', kind: 'hold' } : o.preview?.verdict === 1 ? { text: 'Get paid', kind: 'ok' } : { text: 'Approved', kind: 'muted' };
+    o.paid ? { text: 'Paid' } : !approvedOn(o) ? { text: 'To approve', kind: looking ? '' : 'you' } : o.preview?.verdict === 1 ? { text: 'Get paid', kind: looking ? '' : 'you' } : { text: 'Approved' };
   const cards = accordion(state, 'invoices', [...own].reverse(), { render, rowState, yours: (o) => !o.paid && (!approvedOn(o) || o.preview?.verdict === 1) });
   return `${head('Invoices', 'Your approval says: this invoice, this amount.')}${lookingLine(looking)}${cards}`;
 }

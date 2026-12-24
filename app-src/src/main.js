@@ -8,6 +8,7 @@ import { dashboard } from './dashboard.js';
 import { sortOrders } from './orderlist.js';
 import { archiveSent, formHints, lastFourMatch, readForm, allSends, saveSent, secondsLeft, sendPage, sendsCsv, sentRecord, transfersPage } from './sendout.js';
 import { disputesPage } from './referee.js';
+import { firstLoad, loadingPage, waitsFor } from './skeleton.js';
 import { roleDashboard } from './roledash.js';
 import { bagsToCount, judgePage } from './judge.js';
 import { SETUP_EXAMPLE, escrowsPage, forgetEscrow, rememberEscrow, renameEscrow, shareLink } from './escrows.js';
@@ -80,7 +81,9 @@ function paint() {
   if (state.picking) return;
   const r = route();
   let content;
-  if (r.role === 'buyer' && r.page === 'new') content = buyerNew(state);
+  const wait = r.page !== 'escrows' && firstLoad(state) ? waitsFor(r) : null;
+  if (wait) content = loadingPage(state, ...wait);
+  else if (r.role === 'buyer' && r.page === 'new') content = buyerNew(state);
   else if (r.role === 'buyer' && r.page === 'orders') content = dashboard(state, { title: 'Orders', only: 'orders' });
   else if (r.role === 'buyer' && r.page === 'people') content = peoplePage(state);
   else if (r.page === 'escrows') content = escrowsPage(state);
@@ -88,7 +91,7 @@ function paint() {
   else if (r.role === 'supplier' && r.page === 'invoices') content = invoicesPage(state);
   else if (r.role === 'supplier' && r.page === 'send') content = sendPage(state);
   else if (r.role === 'supplier' && r.page === 'transfers') content = transfersPage(state);
-  else if (r.role === 'signer' && ['counts', 'touch'].includes(r.page)) content = countsPage(state);
+  else if (r.role === 'signer' && ['counts', 'touch'].includes(r.page)) content = countsPage(state, { bare: r.page === 'touch' });
   else if (r.role === 'referee' && r.page === 'disputes') content = disputesPage(state);
   else if (r.role === 'judge') content = judgePage(state);
   else if (['supplier', 'signer', 'referee'].includes(r.role) && !r.page) content = roleDashboard(state, r.role);

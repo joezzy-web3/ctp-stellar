@@ -1,7 +1,7 @@
 // The live dashboard: orders, the five checks and the agent, read straight from the chain.
 import { CODES } from '@ctp/core';
 import { nextStep, waitingOn } from './steps.js';
-import { esc, short, usdc, isSample } from './util.js';
+import { esc, short, usdc, isSample, rowStatus } from './util.js';
 import { ICONS } from './icons.js';
 import { pageOf } from './orderlist.js';
 import { sendLine } from './sendout.js';
@@ -31,7 +31,7 @@ function kpis(orders) {
   return `
   <div class="kpis">
     <div class="kpi sage"><span class="k">Held in escrow</span><b>${usdc(sum(open))} <small>USDC</small></b><span class="k2">${n(open.length, 'open order', 'open orders')}</span></div>
-    <div class="kpi butter"><span class="k">Waiting on someone</span><b>${waiting.length}</b><span class="k2">${waiting.length ? 'see below who acts next' : 'nobody is blocking'}</span></div>
+    <div class="kpi butter"><span class="k">Waiting on someone</span><b>${waiting.length}</b><span class="k2">${waiting.length ? 'see below who acts next' : 'nothing waiting'}</span></div>
     <div class="kpi sky"><span class="k">Paid to suppliers</span><b>${usdc(sum(paid))} <small>USDC</small></b><span class="k2">${n(paid.length, 'paid order', 'paid orders')}</span></div>
   </div>`;
 }
@@ -57,13 +57,13 @@ function book(state, sel) {
       <span class="otitle">${o.title ? esc(o.title) : `Supplier ${esc(short(o.supplier))}`}</span>
       <span class="num">${usdc(o.amount)}</span>
       ${pips(o)}
-      <span class="st ${waitingOn(o).kind}">${esc(waitingOn(o).text)}</span>
+      ${o.preview?.codes?.includes(3) ? rowStatus('Counts don’t match', 'bad') : rowStatus(waitingOn(o).text)}
     </button>${o.id === selected ? `<div class="inrow">${detail(o, state)}</div>` : ''}`,
     )
     .join('');
   return `
   <div class="card book">
-    <div class="card-h"><b>${isSample(state) ? 'Sample orders' : 'Order book'}</b><span class="hint">Click an order to go to its next step</span></div>
+    <div class="card-h"><b>${isSample(state) ? 'Sample orders' : 'Order book'}</b></div>
     ${p.bar}
     <div class="row head"><span>#</span><span>Order</span><span>USDC</span><span>Checks</span><span>Status</span></div>
     ${rows}${p.empty}${p.pager}

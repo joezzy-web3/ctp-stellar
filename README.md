@@ -30,7 +30,7 @@ That is a real run: [its escrow](https://stellar.expert/explorer/testnet/contrac
 | **Working product** | [Judge mode](https://cleartopay-stellar.vercel.app/app/#/judge) runs it all live. The [app](https://cleartopay-stellar.vercel.app/app/) has a page for each role. The [paid endpoint](#agents-hire-our-agent) answers now. Payouts have reached [six other chains](DEPLOYMENT.md#payouts-sent-on-to-other-chains). |
 | **Innovation** | The agent is assumed to be compromised, and [the money is safe anyway](#why-not-just-a-smarter-agent). Two rivals [count blind](#the-five-checks), so neither can copy the other, and they can do it [with a fingerprint](#count-with-a-fingerprint). The agent also [earns](#agents-hire-our-agent). |
 | **Market fit** | [Business email compromise cost $3.05 billion in 2025](#why-now). This stops the payment, before anyone needs a refund. |
-| **Code quality** | 173 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
+| **Code quality** | 179 tests, many named after the attack they stop. [Each promise maps to a test](#every-promise-has-a-test). CI rebuilds the contract and every bundle. |
 
 ## How to run
 
@@ -190,7 +190,7 @@ Refusals carry a code, so you can check them: `RefundLocked` #23, `CountsStillSe
 | [`contracts/escrow`](contracts/escrow/src/lib.rs) | The Soroban escrow in Rust, 87 tests |
 | [`core`](core/src) | One shared library: contract calls, seals, x402, CCTP, the judge tour. 32 tests |
 | [`agent`](agent) | The agent loop and MCP server, 17 tests |
-| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 37 tests, bundled into `web/` |
+| [`app-src`](app-src/src) | The app, fingerprint counting and the paid endpoint, 43 tests, bundled into `web/` |
 
 To run any of it, see [How to run](#how-to-run).
 

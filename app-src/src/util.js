@@ -60,5 +60,13 @@ export const store = {
 export function isSample(state) {
   if (state.escrow !== state.demoEscrow) return false;
   const me = state.wallet.address;
+  if (me && state.updatedAt === null) return false; // not known yet
   return !me || !(me === state.admin || state.orders.some((o) => [o.supplier, o.receiver, o.approver, o.rep, o.agent, o.referee].includes(me)));
 }
+
+/**
+ * Where an order stands, in a list. Normal states are quiet words; the coloured badge is kept for
+ * what needs someone: `you` (your move) and `bad` (something is wrong). When every row wears one,
+ * none of them says anything.
+ */
+export const rowStatus = (text, kind) => `<span class="st ${['you', 'bad'].includes(kind) ? kind : 'quiet'}">${esc(text)}</span>`;
