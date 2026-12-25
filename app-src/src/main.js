@@ -18,7 +18,7 @@ import { acceptPage, invoicesPage } from './supplier.js';
 import { afterPaint, beforePaint } from './motion.js';
 import { ROLES, shell } from './shell.js';
 import { nextStep } from './steps.js';
-import { isCounter, isG, store } from './util.js';
+import { guideStartsShut, isCounter, isG, store } from './util.js';
 import * as wallet from './wallet.js';
 import { badCounter, canTouch, createTouchAccount, touchAccount, inviteLink, touchInUse, touchSigner, useTouch, warmTouch } from './touch.js';
 
@@ -49,7 +49,7 @@ const state = {
   agentListed: false,
   admin: null,
   wallet: { address: null, onTestnet: true, role: null, supplier: null, busy: false },
-  guideHidden: store.get('ctp.stellar.guide.hidden', false),
+  guideHidden: store.get('ctp.stellar.guide.hidden', guideStartsShut()),
   draft: loadDraft(),
   formError: null,
   checking: false,

@@ -70,3 +70,6 @@ export function isSample(state) {
  * none of them says anything.
  */
 export const rowStatus = (text, kind) => `<span class="st ${['you', 'bad'].includes(kind) ? kind : 'quiet'}">${esc(text)}</span>`;
+
+/** On a phone the guide would fill the first screen, so it starts shut there. Your own choice is kept. */
+export const guideStartsShut = (win = globalThis) => Boolean(win.matchMedia?.('(max-width:640px)').matches);

@@ -35,8 +35,9 @@ export function countsPage(state, { bare = false } = {}) {
   const me = state.wallet.address;
   const open = state.orders.filter((o) => o.accepted && !o.paid && !o.refunded);
   const own = me ? open.filter((o) => roleOn(o, me)) : [];
-  // The guide above already says how it works; an invited counter has no guide, so the line stays.
-  const head = `<header class="top"><h1>My counts</h1>${bare ? '<span class="hint">Count what arrived. Nobody sees your number until both seals are in.</span>' : ''}</header>`;
+  // The guide above already says how it works; an invited counter has no guide, so the line stays. It also
+  // stands in for the guide while that is shut, as it is at first on a phone.
+  const head = `<header class="top"><h1>My counts</h1>${bare || state.guideHidden ? '<span class="hint">Count what arrived. Nobody sees your number until both seals are in.</span>' : ''}</header>`;
   if (firstLoad(state)) return `${head}${me ? '' : touchStart(state)}${state.error ? '<section class="card empty">Can’t reach Stellar right now. This page keeps trying.</section>' : skeleton('cards')}`;
   if (!me) {
     const rows = open.map((o) => `<li><b>#${o.id}</b><span>${esc(blindTitle(o.title) || `Order ${o.id}`)}</span><span class="mono">receiver ${esc(short(o.receiver))} · rep ${esc(short(o.rep))}</span><span>${o.commits.length} sealed · ${o.reveals.length} unsealed</span></li>`).join('');
