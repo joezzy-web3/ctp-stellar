@@ -2,7 +2,7 @@
 import { Buffer } from 'buffer';
 // sent). Writes take a `sign` function (transaction XDR in, signed XDR out), so the same
 // code serves the agent's own key, a wallet such as Freighter, or nothing at all (read-only).
-import { Address, BASE_FEE, Contract, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Account, Address, BASE_FEE, Contract, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
 
 export const TESTNET = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
@@ -104,16 +104,18 @@ export function createEscrow({ rpcUrl = TESTNET.rpcUrl, passphrase = TESTNET.pas
   const rpcServer = server ?? new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith('http://') });
   const contract = new Contract(escrow);
 
-  async function build(method, args, from = source) {
-    const account = await rpcServer.getAccount(from);
-    return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: passphrase })
+  const call = (account, method, args) =>
+    new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: passphrase })
       .addOperation(contract.call(method, ...args))
       .setTimeout(60)
       .build();
-  }
 
+  /** A call `from` could really send: it needs the account's current sequence number. */
+  const build = async (method, args, from = source) => call(await rpcServer.getAccount(from), method, args);
+
+  /** A read is only ever simulated, and simulation ignores the sequence number, so don't look it up. */
   async function read(method, args = []) {
-    const sim = await rpcServer.simulateTransaction(await build(method, args));
+    const sim = await rpcServer.simulateTransaction(call(new Account(source, '0'), method, args));
     if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
     return sim.result ? scValToNative(sim.result.retval) : null;
   }

@@ -293,3 +293,17 @@ test('a call that needs someone else’s signature is refused, not just noted', 
   assert.equal(mode, 'enforce');
   assert.equal((await with_('HostError: Error(Contract, #5)').simulateAs('config', [], TESTNET.readAccount)).refusedAuth, false);
 });
+
+test('a read costs one request; a call that could be sent still looks the account up', async () => {
+  const seen = [];
+  const server = {
+    getAccount: async (a) => (seen.push('account'), new Account(a, '7')),
+    simulateTransaction: async (tx) => (seen.push(`simulate@${tx.sequence}`), { error: 'stop here', _parsed: true }),
+  };
+  const from = Keypair.random().publicKey();
+  const esc = createEscrow({ server, source: from, sign: async () => { throw new Error('must not sign'); } });
+  await assert.rejects(esc.config(), /stop here/);
+  assert.deepEqual(seen, ['simulate@1']);
+  await assert.rejects(esc.commitCount(from, 1, 'ab'.repeat(32)), /stop here/);
+  assert.deepEqual(seen.slice(1), ['account', 'simulate@8']);
+});

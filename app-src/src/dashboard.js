@@ -174,7 +174,8 @@ function agentCard(state, o) {
 
 function feed(events, explorer, err, loaded, all) {
   if (!events.length && err) return `<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">Couldn’t read events from Stellar: <span class="mono">${esc(err)}</span></p></div>`;
-  if (!events.length) return `<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">${loaded ? 'No escrow events in the node’s recent window.' : 'Reading the contract’s events…'}</p></div>`;
+  if (!events.length && !loaded) return `<div class="card"><div class="card-h"><b>Activity</b><span class="hint">reading the contract’s events…</span></div><div class="sk-in" aria-hidden="true">${['62%', '48%', '56%'].map((w) => `<i class="sk" style="width:${w};height:14px"></i>`).join('')}</div></div>`;
+  if (!events.length) return '<div class="card"><div class="card-h"><b>Activity</b></div><p class="why">No escrow events in the node’s recent window.</p></div>';
   const rows = events
     .slice(0, all ? 30 : 6)
     .map(

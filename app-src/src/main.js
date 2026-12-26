@@ -5,6 +5,7 @@ import { Asset } from '@stellar/stellar-sdk';
 import { TESTNET, arg, checksFor, createSendOut, deployEscrow, isTemplateEscrow, quoteFresh, quoteSendOut, runTour, sendOutStatus, show, sealHash, contractError, createEscrow, recentEvents, statusOf, unitsToUsdc } from '@ctp/core';
 import { autoTitle, buyerNew, blankDraft, checkStep, clearDraft, example, loadDraft, purchaseOrder, saveDraft, toNewOrder, totals } from './buyer-new.js';
 import { dashboard } from './dashboard.js';
+import { withHistory } from './history.js';
 import { sortOrders } from './orderlist.js';
 import { archiveSent, formHints, lastFourMatch, readForm, allSends, saveSent, secondsLeft, sendPage, sendsCsv, sentRecord, transfersPage } from './sendout.js';
 import { disputesPage } from './referee.js';
@@ -33,7 +34,8 @@ let signer = createEscrow({ ...TESTNET, escrow: startEscrow, sign: wallet.sign }
 
 const state = {
   orders: [],
-  events: [],
+  liveEvents: [],
+  events: withHistory(startEscrow, []),
   eventsCursor: null,
   eventsError: null,
   selected: orderFromLink,
@@ -127,44 +129,33 @@ function paint() {
 }
 
 // ---------- chain reads ----------
+/** The orders first: the page shows as soon as they land. Everything slower fills in behind it. */
 async function load() {
   state.loading = true;
+  const from = state.escrow;
+  const chain = reader;
   try {
-    const known = state.ordersOf === state.escrow ? state.orders : [];
-    const from = state.escrow;
-    const orders = await reader.orders(known.filter((o) => o.paid || o.refunded));
+    const cfg = await chain.config();
+    // A paid or refunded order never changes again, so it is read once.
+    const closed = new Map((state.ordersOf === from ? state.orders : []).filter((o) => o.paid || o.refunded).map((o) => [o.id, o]));
+    const one = async (id) => {
+      if (closed.has(id)) return closed.get(id);
+      const [o, p] = await Promise.all([chain.getOrder(id), chain.preview(id).catch(() => null)]);
+      const preview = o.paid || o.refunded ? null : p;
+      return { ...o, preview, checks: checksFor(o, preview), status: statusOf(o, preview) };
+    };
+    const [orders, listed] = await Promise.all([
+      Promise.all(Array.from({ length: cfg.next_order_id - 1 }, (_, i) => one(i + 1))),
+      chain.isAgent(state.agent).catch(() => false),
+    ]);
     if (from !== state.escrow) return;
-    state.ordersOf = from;
-    state.orders = await Promise.all(
-      orders.map(async (o) => {
-        const preview = o.paid || o.refunded ? null : await reader.preview(o.id).catch(() => null);
-        return { ...o, preview, checks: checksFor(o, preview), status: statusOf(o, preview) };
-      }),
-    );
-    const cfg = await reader.config();
-    state.admin = cfg.admin;
-    state.token = cfg.token;
-    if (!state.escrowInfo || state.escrowInfo.id !== state.escrow) {
-      state.escrowInfo = { id: state.escrow, admin: cfg.admin, template: null };
-      isTemplateEscrow(reader.server, state.escrow).then((t) => {
-        if (state.escrowInfo?.id === state.escrow) Object.assign(state.escrowInfo, { template: t, checked: true });
+    Object.assign(state, { ordersOf: from, orders, admin: cfg.admin, token: cfg.token, nextId: cfg.next_order_id, agentListed: listed });
+    if (!state.escrowInfo || state.escrowInfo.id !== from) {
+      state.escrowInfo = { id: from, admin: cfg.admin, template: null };
+      isTemplateEscrow(chain.server, from).then((t) => {
+        if (state.escrowInfo?.id === from) Object.assign(state.escrowInfo, { template: t, checked: true });
         paint();
       });
-    }
-    state.nextId = cfg.next_order_id;
-    state.agentListed = await reader.isAgent(state.agent).catch(() => false);
-    if (TESTNET.earnAddress) {
-      const b = await reader.server.getAssetBalance(TESTNET.earnAddress, new Asset('USDC', TESTNET.usdcIssuer)).catch(() => null);
-      if (b?.balanceEntry) state.earnings.usdc = unitsToUsdc(b.balanceEntry.amount);
-    }
-    try {
-      // First load scans the node's window; later loads fetch only what is new.
-      const r = await recentEvents(reader.server, state.escrow, { from: state.eventsCursor });
-      state.events = [...r.events, ...state.events].slice(0, 30);
-      state.eventsCursor = r.next ?? state.eventsCursor;
-      state.eventsError = null;
-    } catch (e) {
-      state.eventsError = String(e?.message ?? e).slice(0, 140);
     }
     state.error = null;
     state.updatedAt = Date.now();
@@ -172,12 +163,52 @@ async function load() {
       state.selected = sortOrders(state.orders)[0]?.id ?? null;
     }
     if (route().page === 'people' && !state.people) loadPeople();
+    loadEvents();
+    loadEarnings(chain);
   } catch (e) {
-    state.error = String(e?.message ?? e);
+    if (from === state.escrow) state.error = String(e?.message ?? e);
   } finally {
-    state.loading = false;
+    if (from === state.escrow) state.loading = false;
     paint();
   }
+}
+
+/** First time: scans the node's window, a slice per call. After that: only what is new. One at a time. */
+let eventsOf = null;
+let eventsAgain = false;
+async function loadEvents() {
+  const from = state.escrow;
+  if (eventsOf === from) return void (eventsAgain = true);
+  eventsOf = from;
+  eventsAgain = false;
+  const first = state.eventsCursor == null;
+  const was = state.eventsError;
+  let fresh = [];
+  try {
+    const r = await recentEvents(reader.server, from, { from: state.eventsCursor });
+    if (from !== state.escrow) return;
+    fresh = r.events;
+    state.liveEvents = [...fresh, ...state.liveEvents].slice(0, 30);
+    state.events = withHistory(from, state.liveEvents);
+    state.eventsCursor = r.next ?? state.eventsCursor;
+    state.eventsError = null;
+  } catch (e) {
+    if (from !== state.escrow) return;
+    state.eventsError = String(e?.message ?? e).slice(0, 140);
+  } finally {
+    if (eventsOf === from) eventsOf = null;
+  }
+  if (first || fresh.length || was !== state.eventsError) paint();
+  if (eventsAgain) loadEvents();
+}
+
+async function loadEarnings(chain) {
+  if (!TESTNET.earnAddress) return;
+  const b = await chain.server.getAssetBalance(TESTNET.earnAddress, new Asset('USDC', TESTNET.usdcIssuer)).catch(() => null);
+  const usdc = b?.balanceEntry ? unitsToUsdc(b.balanceEntry.amount) : state.earnings.usdc;
+  if (usdc === state.earnings.usdc) return;
+  state.earnings.usdc = usdc;
+  paint();
 }
 
 async function loadPeople() {
@@ -283,7 +314,7 @@ function switchEscrow(id) {
   if (!/^C[A-Z2-7]{55}$/.test(id)) return;
   reader = createEscrow({ ...TESTNET, escrow: id });
   signer = createEscrow({ ...TESTNET, escrow: id, sign: wallet.sign });
-  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], events: [], eventsCursor: null, eventsError: null, selected: null, lists: {}, send: null, people: null, admin: null, token: null, notes: {} });
+  Object.assign(state, { escrow: id, escrowInfo: null, orders: [], liveEvents: [], events: withHistory(id, []), eventsCursor: null, eventsError: null, selected: null, lists: {}, send: null, people: null, admin: null, token: null, notes: {} });
   store.set('ctp.stellar.escrow.open', id);
   const u = new URL(location.href);
   if (id === TESTNET.escrow) u.searchParams.delete('escrow');
