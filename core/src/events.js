@@ -35,7 +35,8 @@ export function describeEvent(e) {
   const data = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const orderId = data.order_id ?? topics.find((t) => typeof t === 'bigint');
   let words = WORDS[name] ?? name.replace(/_/g, ' ');
-  if (name === 'decision') words = Number(data.verdict) === 1 ? 'Cleared and paid' : 'Held, nothing paid';
+  // The verdict is an event topic (decision, order_id, verdict), not part of the data.
+  if (name === 'decision') words = Number(topics[2]) === 1 ? 'Cleared and paid' : 'Held, nothing paid';
   return { name, words, title: data.title != null ? String(data.title) : null, order_id: orderId != null ? Number(orderId) : null, tx: e.txHash, at: e.ledgerClosedAt, ledger: e.ledger };
 }
 
