@@ -35,6 +35,37 @@ export async function retry(fn, { when = () => true, tries = 4, waitMs = 1500 } 
 }
 
 /**
+ * The public node is several machines, and one can lag behind the others. Two things follow:
+ *  - a read can briefly miss an account, drop the connection or answer 502, so reads try again;
+ *  - an account read can still show the sequence number from before this run's last transaction,
+ *    and the network would refuse the next one (tx_bad_seq). So wait until the node has caught up.
+ * Nothing here ever sends a transaction twice.
+ */
+export function steady(server, { tries = 15, waitMs = 1000 } = {}) {
+  const flaky = (m) => /account not found|fetch failed|network|timeout|socket|ECONN|status code (429|5\d\d)/i.test(m);
+  for (const m of ['getAccount', 'simulateTransaction', 'getTransaction']) {
+    const call = server[m].bind(server);
+    server[m] = (...a) => retry(() => call(...a), { when: flaky, waitMs: waitMs * 1.5 });
+  }
+  const used = new Map(); // account → the sequence number of its last accepted transaction
+  const send = server.sendTransaction.bind(server);
+  server.sendTransaction = async (tx) => {
+    const sent = await send(tx);
+    if (sent.status === 'PENDING') used.set(tx.source, BigInt(tx.sequence));
+    return sent;
+  };
+  const read = server.getAccount;
+  server.getAccount = async (id) => {
+    for (let i = 1; ; i++) {
+      const account = await read(id);
+      if (i >= tries || BigInt(account.sequenceNumber()) >= (used.get(id) ?? 0n)) return account;
+      await sleep(waitMs);
+    }
+  };
+  return server;
+}
+
+/**
  * Runs the tour. `step` is called with each result: { title, text, ok, tx?, code?, kind }.
  *
  * With a `person`, a real one takes the receiver's place and counts with their own account:
@@ -48,13 +79,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
   const QTY = person?.qty ?? 10;
   const AMOUNT = PRICE * BigInt(QTY);
   const total = `${QTY}.00 TUSD`;
-  const server = new rpc.Server(net.rpcUrl);
-  // The public node can briefly miss an account it already served, or drop a connection.
-  const flaky = (m) => /account not found|fetch failed|network|timeout|socket|ECONN/i.test(m);
-  for (const m of ['getAccount', 'simulateTransaction', 'getTransaction']) {
-    const call = server[m].bind(server);
-    server[m] = (...a) => retry(() => call(...a), { when: flaky });
-  }
+  const server = steady(new rpc.Server(net.rpcUrl));
   const pass = net.passphrase;
   const cast = Object.fromEntries(['buyer', 'supplier', 'receiver', 'rep', 'agent', 'referee', 'issuer', 'lender'].map((k) => [k, Keypair.random()]));
   const pk = (k) => (k === 'receiver' && person ? person.address : cast[k].publicKey());

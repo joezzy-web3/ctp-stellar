@@ -307,3 +307,46 @@ test('a read costs one request; a call that could be sent still looks the accoun
   await assert.rejects(esc.commitCount(from, 1, 'ab'.repeat(32)), /stop here/);
   assert.deepEqual(seen.slice(1), ['account', 'simulate@8']);
 });
+
+test('judge mode waits for a lagging node instead of reusing an old sequence number', async () => {
+  const { steady } = await import('../src/tour.js');
+  const id = Keypair.random().publicKey();
+  const sent = [];
+  let answers = [];
+  const server = steady(
+    {
+      getAccount: async (a) => {
+        const next = answers.shift();
+        if (next instanceof Error) throw next;
+        return new Account(a, next);
+      },
+      simulateTransaction: async () => ({}),
+      getTransaction: async () => ({}),
+      sendTransaction: async (tx) => (sent.push(tx.sequence), { status: tx.sequence === '9' ? 'ERROR' : 'PENDING' }),
+    },
+    { waitMs: 1 },
+  );
+  await server.sendTransaction({ source: id, sequence: '5' });
+  answers = ['4', new Error('Request failed with status code 502'), '4', '5'];
+  assert.equal((await server.getAccount(id)).sequenceNumber(), '5');
+  assert.equal(answers.length, 0);
+  // A refused transaction used nothing up, so there is nothing to wait for.
+  await server.sendTransaction({ source: id, sequence: '9' });
+  answers = ['5'];
+  assert.equal((await server.getAccount(id)).sequenceNumber(), '5');
+  // An account this run has not used is taken as it comes, and nothing was sent twice.
+  answers = ['1'];
+  assert.equal((await server.getAccount(Keypair.random().publicKey())).sequenceNumber(), '1');
+  assert.deepEqual(sent, ['5', '9']);
+});
+
+test('a node that never catches up is not waited for forever', async () => {
+  const { steady } = await import('../src/tour.js');
+  let n = 0;
+  const server = steady({ getAccount: async (a) => (n++, new Account(a, '1')), simulateTransaction: async () => ({}), getTransaction: async () => ({}), sendTransaction: async () => ({ status: 'PENDING' }) }, { tries: 3, waitMs: 1 });
+  const id = Keypair.random().publicKey();
+  await server.sendTransaction({ source: id, sequence: '2' });
+  n = 0;
+  assert.equal((await server.getAccount(id)).sequenceNumber(), '1');
+  assert.equal(n, 3);
+});
