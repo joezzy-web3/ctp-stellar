@@ -815,6 +815,7 @@ root.addEventListener('click', async (ev) => {
     case 'rename':
       state.renaming = ev.target.closest('[data-id]').dataset.id;
       state.inputs['esc-rename'] = undefined;
+      state.removing = null;
       return paint();
     case 'rename-cancel':
       state.renaming = null;
@@ -825,8 +826,27 @@ root.addEventListener('click', async (ev) => {
       state.renaming = null;
       return paint();
     }
+    case 'forget-ask':
+      state.removing = ev.target.closest('[data-id]').dataset.id;
+      state.copiedEscrow = null;
+      state.renaming = null;
+      return paint();
+    case 'forget-cancel':
+      state.removing = null;
+      return paint();
+    case 'copy-escrow': {
+      const { id } = ev.target.closest('[data-id]').dataset;
+      try {
+        await navigator.clipboard.writeText(id);
+        state.copiedEscrow = id;
+      } catch {
+        state.flash = { kind: 'warn', text: id };
+      }
+      return paint();
+    }
     case 'forget-escrow': {
       const id = ev.target.closest('[data-id]').dataset.id;
+      state.removing = null;
       forgetEscrow(state.wallet.address, id);
       if (id === state.escrow) return switchEscrow(state.demoEscrow);
       return paint();

@@ -14,6 +14,7 @@ export const ICONS = {
   shield: svg('<path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z"/><path d="m9.5 12 1.8 1.8 3.4-3.6"/>'),
   vault: svg('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M12 9v-1M12 16v-1M7 19v1.5M17 19v1.5"/>'),
   edit: svg('<path d="M14.5 5.5l4 4L9 19H5v-4z"/>'),
+  trash: svg('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 11v5M13.8 11v5"/>'),
   download: svg('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 19.5h14"/>'),
   // The order card's checks and tiles.
   invoice: svg('<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h4"/>'),

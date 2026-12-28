@@ -1,6 +1,7 @@
 // Escrows: open one by address, start your own from the template, set up the people on it.
 import { esc, short, store } from './util.js';
 import { CAST } from './people.js';
+import { ICONS } from './icons.js';
 
 // Each wallet keeps its own list of escrows (started or opened while connected), with names.
 const key = (addr) => `ctp.stellar.escrows.v1.${addr || 'anon'}`;
@@ -57,8 +58,11 @@ function switcher(state) {
       if (state.renaming === e.id) {
         return `<li><span class="inline"><input id="esc-rename" data-in="esc-rename" value="${esc(state.inputs['esc-rename'] ?? e.label)}"><button type="button" class="btn line sm" data-act="rename-save" data-id="${esc(e.id)}">Save</button></span><span></span><button type="button" class="link" data-act="rename-cancel">Cancel</button></li>`;
       }
+      if (state.removing === e.id && !e.demo) {
+        return `<li class="erm" role="group" aria-label="Remove ${esc(e.label)}"><b>Remove “${esc(e.label)}” from this list?</b><p>The escrow and any money in it stay on Stellar. Save its address first: you’ll need it to open this escrow again.</p><code class="mono">${esc(e.id)}</code><span class="eacts"><button type="button" class="btn line sm" data-act="copy-escrow" data-id="${esc(e.id)}">${ICONS.copy}${state.copiedEscrow === e.id ? 'Copied' : 'Copy address'}</button><button type="button" class="btn line sm" data-act="forget-cancel">Cancel</button><button type="button" class="btn sm del" data-act="forget-escrow" data-id="${esc(e.id)}">Remove</button></span></li>`;
+      }
       return `<li><b>${esc(e.label)}</b><span class="mono">${esc(short(e.id))}</span><span class="eacts">${
-        e.demo ? '' : `<button type="button" class="link" data-act="rename" data-id="${esc(e.id)}">Rename</button><button type="button" class="link" data-act="forget-escrow" data-id="${esc(e.id)}">Remove</button>`
+        e.demo ? '' : `<button type="button" class="eic" data-act="rename" data-id="${esc(e.id)}" aria-label="Rename ${esc(e.label)}" title="Rename">${ICONS.edit}</button><button type="button" class="eic red" data-act="forget-ask" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.label)}" title="Remove">${ICONS.trash}</button>`
       }${open ? '<span class="tag">open</span>' : `<button type="button" class="link" data-act="switch-escrow" data-id="${esc(e.id)}">Open</button>`}</span></li>`;
     })
     .join('');
