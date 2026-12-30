@@ -340,6 +340,61 @@ test('judge mode waits for a lagging node instead of reusing an old sequence num
   assert.deepEqual(sent, ['5', '9']);
 });
 
+const node = (over) => ({ getAccount: async (a) => new Account(a, '1'), simulateTransaction: async () => ({}), getTransaction: async () => ({ status: 'NOT_FOUND' }), sendTransaction: async () => ({ status: 'PENDING', hash: 'h' }), ...over });
+
+test('judge mode asks again when the node says its queue is full', async () => {
+  const { steady } = await import('../src/tour.js');
+  let n = 0;
+  // The node's own answer, word for word: a plain object, not an Error.
+  const server = steady(node({ simulateTransaction: async () => { if (++n < 6) throw { code: -32004, message: 'preflight queue full; retry later' }; return { ok: 1 }; } }), { waitMs: 1 });
+  assert.deepEqual(await server.simulateTransaction({}), { ok: 1 });
+  assert.equal(n, 6);
+  // Anything that isn't the network's fault is reported at once.
+  n = 0;
+  const other = steady(node({ simulateTransaction: async () => { n++; throw new Error('HostError: Error(Contract, #23)'); } }), { waitMs: 1 });
+  await assert.rejects(other.simulateTransaction({}), /#23/);
+  assert.equal(n, 1);
+});
+
+test('a transaction turned away or dropped is offered again, always the same one', async () => {
+  const { steady } = await import('../src/tour.js');
+  const tx = { source: 'G', sequence: '5' };
+  const seen = [];
+  const answers = [{ status: 'TRY_AGAIN_LATER', hash: 'h' }, new Error('socket hang up'), { status: 'ERROR', hash: 'h' }];
+  let looks = 0;
+  const server = steady(
+    node({
+      sendTransaction: async (t) => { seen.push(t); const a = answers.shift() ?? { status: 'DUPLICATE', hash: 'h' }; if (a instanceof Error) throw a; return a; },
+      getTransaction: async () => ({ status: ++looks < 3 ? 'NOT_FOUND' : 'SUCCESS' }),
+    }),
+    { waitMs: 1, resendMs: 0 },
+  );
+  // Turned away, then no answer, then refused because it may already be in: so go and look.
+  assert.equal((await server.sendTransaction(tx)).status, 'PENDING');
+  assert.equal(seen.length, 3);
+  while ((await server.getTransaction('h')).status !== 'SUCCESS');
+  assert.equal(seen.length, 5); // offered again after each empty look, and not after it landed
+  assert.ok(seen.every((t) => t === tx));
+});
+
+test('a real refusal is not retried, and a network that stays busy says so', async () => {
+  const { steady } = await import('../src/tour.js');
+  let n = 0;
+  const refused = steady(node({ sendTransaction: async () => (n++, { status: 'ERROR', hash: 'h' }) }), { waitMs: 1 });
+  assert.equal((await refused.sendTransaction({ source: 'G', sequence: '5' })).status, 'ERROR');
+  assert.equal(n, 1);
+  const busy = steady(node({ sendTransaction: async () => ({ status: 'TRY_AGAIN_LATER', hash: 'h' }) }), { waitMs: 1 });
+  await assert.rejects(busy.sendTransaction({ source: 'G', sequence: '5' }), /test network is busy/);
+});
+
+test('the faucet is asked again when busy, and an account it already funded is fine', async () => {
+  const { befriend } = await import('../src/tour.js');
+  const run = async (...codes) => { let n = 0; await befriend('G', { waitMs: 1, fetchFn: async () => { const c = codes[n++]; if (!c) throw new Error('fetch failed'); return { ok: c === 200, status: c }; } }); return n; };
+  assert.equal(await run(503, 429, 200), 3);
+  assert.equal(await run(0, 400), 2);
+  await assert.rejects(run(400), /faucet is busy/);
+});
+
 test('a node that never catches up is not waited for forever', async () => {
   const { steady } = await import('../src/tour.js');
   let n = 0;

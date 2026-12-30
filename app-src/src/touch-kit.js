@@ -3,12 +3,15 @@
 // phone. Loaded only when someone counts this way. The account never holds money: it only counts.
 import { Keypair, contract, rpc } from '@stellar/stellar-sdk';
 import { LocalStorageAdapter, SmartAccountKit } from 'smart-account-kit';
-import { TESTNET, arg } from '@ctp/core';
+import { TESTNET, arg, befriend, networkTrouble, retry } from '@ctp/core';
 
 // The kit's published testnet contract that checks passkey signatures.
 const VERIFIER = 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F';
 // Rule 0 is the account's own default rule: its one passkey signs.
 const OWN_RULE = async () => [0];
+
+// Before the touch nothing has been signed or sent, so a busy network just means: ask again.
+const patient = (fn) => retry(fn, { when: networkTrouble, tries: 7, grow: 1.6 });
 
 const failed = (r, what) => new Error(r?.error?.message ?? `${what} didn’t go through`);
 
@@ -33,8 +36,9 @@ export function createTouch({ saved = null, save = () => {}, net = TESTNET, webA
   function fund() {
     funding ??= (async () => {
       if (await server.getAccount(payer).then(() => true, () => false)) return;
-      const r = await fetchFn(`${net.friendbot}?addr=${payer}`).catch(() => null);
-      if (!r?.ok && !(await server.getAccount(payer).then(() => true, () => false))) throw new Error('The testnet faucet is busy. Try again in a minute.');
+      await befriend(payer, { net, fetchFn }).catch(async (e) => {
+        if (!(await server.getAccount(payer).then(() => true, () => false))) throw e;
+      });
     })().catch((e) => {
       funding = null;
       throw e;
@@ -107,7 +111,7 @@ export function createTouch({ saved = null, save = () => {}, net = TESTNET, webA
     if (!mine.address) throw new Error('Set up your fingerprint first');
     await fund();
     await connect();
-    const tx = await contract.AssembledTransaction.build({
+    const tx = await patient(() => contract.AssembledTransaction.build({
       contractId: escrow,
       method,
       args,
@@ -115,7 +119,7 @@ export function createTouch({ saved = null, save = () => {}, net = TESTNET, webA
       rpcUrl: net.rpcUrl,
       networkPassphrase: net.passphrase,
       parseResultXdr: (v) => v,
-    });
+    }));
     const sim = tx.simulation;
     // A refusal shows up here, before the phone asks for a touch.
     if (sim && rpc.Api.isSimulationError(sim)) throw new Error(sim.error);

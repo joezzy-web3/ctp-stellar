@@ -4,7 +4,7 @@
 // It also tries to seal for someone else. Every key is new and lives only in this run.
 import { Asset, Keypair, TransactionBuilder, hash, rpc } from '@stellar/stellar-sdk';
 import { MemoryStorage } from 'smart-account-kit';
-import { TESTNET, arg, createEscrow, deployEscrow, retry, runTour, sealHash, steady } from '@ctp/core';
+import { TESTNET, arg, befriend, createEscrow, deployEscrow, runTour, sealHash, steady } from '@ctp/core';
 import { createTouch } from '../src/touch-kit.js';
 import { badCounter } from '../src/touch.js';
 import { softPasskey } from '../test/soft-passkey.js';
@@ -15,7 +15,7 @@ const server = steady(new rpc.Server(TESTNET.rpcUrl));
 const keys = Object.fromEntries(['buyer', 'supplier', 'agent', 'referee'].map((k) => [k, Keypair.random()]));
 const pk = (k) => keys[k].publicKey();
 for (const k of ['buyer', 'supplier', 'agent']) {
-  await retry(async () => must((await fetch(`${TESTNET.friendbot}?addr=${pk(k)}`)).ok, 'Friendbot is busy'), { waitMs: 5000 });
+  await befriend(pk(k));
 }
 const sign = async (x, { address }) => {
   const tx = TransactionBuilder.fromXDR(x, TESTNET.passphrase);

@@ -17,6 +17,21 @@ jobs:
       - name: One whole order and five cheats on testnet
         run: npm run tour
 
+  # The same tour on a bad day: real testnet, with busy answers and dropped transactions mixed in.
+  # Only when asked for, because it is slow on purpose.
+  busy:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { seed: [11, 22, 33] } }
+    defaults: { run: { working-directory: core } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: One whole order while the network misbehaves
+        run: npm run tour:busy -- ${{ matrix.seed }}
+
   # Fingerprint counting: two passkeys make their own accounts and count one order to payment.
   touch:
     runs-on: ubuntu-latest

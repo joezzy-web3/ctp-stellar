@@ -19,40 +19,79 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
 const randomHex = () => hex(Keypair.random().rawPublicKey()); // 32 random bytes
 
+/** True when the network, not the contract, got in the way: a busy or lagging node, or a lost connection. */
+export const networkTrouble = (m) => /account not found|fetch failed|network|timeout|socket|ECONN|status code (429|5\d\d)|too many requests|queue full|retry later|try again later/i.test(m);
+const words = (e) => String(e?.message ?? e);
+const BUSY = 'The Stellar test network is busy right now. Nothing is wrong with the contract; try again in a minute.';
+
 /**
  * Tries a step again when the network, not the contract, failed it. Only for steps that sent
- * nothing yet: reads, and signing a payment that hasn't left.
+ * nothing yet: reads, and signing a payment that hasn't left. `grow` spaces the tries out, up to
+ * `maxMs` apart, so a busy node gets room to recover.
  */
-export async function retry(fn, { when = () => true, tries = 4, waitMs = 1500 } = {}) {
+export async function retry(fn, { when = () => true, tries = 4, waitMs = 1500, grow = 1, maxMs = 8000 } = {}) {
   for (let i = 1; ; i++) {
     try {
       return await fn();
     } catch (e) {
-      if (i >= tries || !when(String(e?.message ?? e))) throw e;
-      await sleep(waitMs);
+      if (i >= tries || !when(words(e))) throw e;
+      await sleep(Math.min(maxMs, waitMs * grow ** (i - 1)));
     }
   }
 }
 
 /**
- * The public node is several machines, and one can lag behind the others. Two things follow:
- *  - a read can briefly miss an account, drop the connection or answer 502, so reads try again;
+ * The public node is several machines, shared by everyone on testnet. Three things follow:
+ *  - a read can briefly miss an account, drop the connection, answer 502 or say its queue is
+ *    full, so reads try again, a little later each time;
  *  - an account read can still show the sequence number from before this run's last transaction,
- *    and the network would refuse the next one (tx_bad_seq). So wait until the node has caught up.
- * Nothing here ever sends a transaction twice.
+ *    and the network would refuse the next one (tx_bad_seq). So wait until the node has caught up;
+ *  - a transaction can be turned away ("try again later") or accepted and then dropped. So the
+ *    same signed transaction is offered again. It can't happen twice: its sequence number works once.
+ * Nothing here ever signs or builds a second transaction.
  */
-export function steady(server, { tries = 15, waitMs = 1000 } = {}) {
-  const flaky = (m) => /account not found|fetch failed|network|timeout|socket|ECONN|status code (429|5\d\d)/i.test(m);
+export function steady(server, { tries = 15, waitMs = 1000, resendMs = 10_000 } = {}) {
+  const patient = { when: networkTrouble, tries: 8, waitMs: waitMs * 1.5, grow: 1.6, maxMs: waitMs * 8 };
   for (const m of ['getAccount', 'simulateTransaction', 'getTransaction']) {
     const call = server[m].bind(server);
-    server[m] = (...a) => retry(() => call(...a), { when: flaky, waitMs: waitMs * 1.5 });
+    server[m] = (...a) => retry(() => call(...a), patient);
   }
   const used = new Map(); // account → the sequence number of its last accepted transaction
+  const waiting = new Map(); // hash → { tx, at }: sent, not seen in a ledger yet
   const send = server.sendTransaction.bind(server);
   server.sendTransaction = async (tx) => {
-    const sent = await send(tx);
-    if (sent.status === 'PENDING') used.set(tx.source, BigInt(tx.sequence));
-    return sent;
+    let unsure = false; // an earlier offer may have arrived although its answer didn't
+    for (let i = 1; ; i++) {
+      let sent = null;
+      try {
+        sent = await send(tx);
+      } catch (e) {
+        if (!networkTrouble(words(e))) throw e;
+        unsure = true;
+      }
+      // Refused now, but it may be because the earlier offer already went through: look it up.
+      if (sent?.status === 'ERROR' && unsure && sent.hash) sent = { ...sent, status: 'PENDING' };
+      if (sent && sent.status !== 'TRY_AGAIN_LATER') {
+        if (sent.status !== 'ERROR') {
+          used.set(tx.source, BigInt(tx.sequence));
+          waiting.set(sent.hash, { tx, at: Date.now() });
+        }
+        return sent;
+      }
+      if (i >= patient.tries) throw new Error(BUSY);
+      await sleep(Math.min(patient.maxMs, patient.waitMs * patient.grow ** (i - 1)));
+    }
+  };
+  const look = server.getTransaction;
+  server.getTransaction = async (hash) => {
+    const got = await look(hash);
+    const w = waiting.get(hash);
+    if (got.status !== 'NOT_FOUND') waiting.delete(hash);
+    else if (w && Date.now() - w.at >= resendMs) {
+      w.at = Date.now();
+      await send(w.tx).catch(() => {}); // the same signed bytes; the next look tells
+    }
+    return got;
   };
   const read = server.getAccount;
   server.getAccount = async (id) => {
@@ -63,6 +102,23 @@ export function steady(server, { tries = 15, waitMs = 1000 } = {}) {
     }
   };
   return server;
+}
+
+/** Asks Friendbot for free testnet XLM, patiently. An account it already funded is fine. */
+export async function befriend(address, { net = TESTNET, fetchFn = globalThis.fetch, waitMs = 2000 } = {}) {
+  let again = false;
+  await retry(
+    async () => {
+      const before = again;
+      again = true;
+      const r = await fetchFn(`${net.friendbot}?addr=${address}`);
+      // Asked before and refused now: the first request got through although its answer didn't.
+      if (!r.ok && !(before && r.status === 400)) throw new Error(`status code ${r.status}`);
+    },
+    { when: networkTrouble, tries: 6, waitMs, grow: 1.6, maxMs: waitMs * 5 },
+  ).catch((e) => {
+    throw new Error(`The testnet faucet is busy. Try again in a minute. (${words(e)})`);
+  });
 }
 
 /**
@@ -110,8 +166,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
   }
 
   // 1. A fresh cast, funded from one Friendbot account.
-  const fb = await fetchFn(`${net.friendbot}?addr=${pk('buyer')}`);
-  if (!fb.ok) throw new Error('Friendbot did not fund the account; try again in a minute');
+  await befriend(pk('buyer'), { net, fetchFn });
   const others = ['supplier', ...(person ? [] : ['receiver']), 'rep', 'agent', 'referee', 'issuer', 'lender'];
   let r = await send(others.map((k) => Operation.createAccount({ destination: pk(k), startingBalance: '500' })), 'buyer', ['buyer']);
   say({ kind: 'setup', ok: true, title: 'A fresh cast', text: person ? 'Buyer, supplier, rep, agent and referee: new testnet accounts, made for this run. You are the receiver.' : 'Buyer, supplier, receiver, rep, agent and referee: new testnet accounts, made for this run.', tx: r.hash });
@@ -251,7 +306,7 @@ export async function runTour(step, { net = TESTNET, fetchFn = globalThis.fetch,
       );
       const bought = await retry(() => buyPreclear({ url: net.preclearUrl, order: id, escrow: escrowId, invoice: invoiceHash, secret: cast.lender.secret(), maxUsdc: 0.05, rpcUrl: net.rpcUrl, fetchFn }), {
         // The payment was never signed, so trying again can't pay twice.
-        when: (m) => /failed to create payment payload: .*fetch failed/i.test(m),
+        when: (m) => /failed to create payment payload/i.test(m) && (networkTrouble(m) || /unknown error/i.test(m)),
       });
       const a = bought.answer;
       say({ kind: 'x402', ok: a.invoice_matches === true, title: `A lender’s agent pays $${bought.paid_usdc} for a pre-clear`, text: `Over x402, to our agent. Answer: ${a.summary}${a.invoice_matches ? ' The invoice matches.' : ''}`, tx: bought.settlement?.transaction });
