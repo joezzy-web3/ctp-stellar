@@ -17,7 +17,7 @@ rpc.Server.prototype.simulateTransaction = async function (...a) {
 };
 rpc.Server.prototype.sendTransaction = async function (tx) {
   const c = chance();
-  const hash = tx.hash().toString('hex');
+  const hash = Buffer.from(tx.hash()).toString('hex');
   if (c < 0.15) return (did.turned_away += 1), { status: 'TRY_AGAIN_LATER', hash };
   if (c < 0.25) return (did.lost += 1), { status: 'PENDING', hash };
   return sendTransaction.call(this, tx);
